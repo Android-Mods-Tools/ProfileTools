@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">Profile Tools</string>
+    <string name="work_title">Work profile</string>
+    <string name="work_body">For Island and Shelter</string>
+    <string name="private_title">Private space</string>
+    <string name="private_warning">Android may delete the private space and its data if it reapplies the restriction, including after a restart.</string>
+    <string name="regular_title">Additional users</string>
+    <string name="regular_body">Enable Android user switching</string>
+    <string name="refresh">Check status</string>
+    <string name="enable">Allow</string>
+    <string name="restore">Restore</string>
+    <string name="open_security">Security settings</string>
+    <string name="open_users">User settings</string>
+    <string name="unknown">Unchecked</string>
+    <string name="restricted">Creation restricted</string>
+    <string name="unrestricted">Creation allowed</string>
+    <string name="additional_limits">Other Android requirements still apply</string>
+    <string name="working">Checking…</string>
+    <string name="checked">Checked</string>
+    <string name="error_timeout">Root did not respond</string>
+    <string name="error_root">Root permission required</string>
+    <string name="error_owner">This version changes settings when Dhizuku is the Device Owner of the primary user.</string>
+    <string name="error_primary">Open Profile Tools from the device’s primary user.</string>
+    <string name="error_admin">An administrator policy still blocks creation.</string>
+    <string name="error_private_exists">Restore is disabled while a private space exists to protect its data.</string>
+    <string name="error_users_exist">Restore is unavailable while additional users exist.</string>
+    <string name="error_resetprop">The root manager must provide resetprop to change the regular user limit.</string>
+    <string name="error_change">The operation could not be verified. Check device status before retrying.</string>
+    <string name="error_root_or_command">Root or system command failed</string>
+    <string name="private_oem_disabled">Firmware restriction active. Check the Android System scope in Vector.</string>
+</resources>

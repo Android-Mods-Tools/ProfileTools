@@ -1,0 +1,21 @@
+plugins {
+    id 'com.android.application' version '9.5.1'
+}
+android {
+    namespace 'dev.ryuya.profiletools'
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+    defaultConfig {
+        applicationId 'dev.ryuya.profiletools'
+        minSdk 35
+        targetSdk 36
+        versionCode 2
+        versionName '0.2.0'
+    }
+}
+dependencies {
+    compileOnly 'io.github.libxposed:api:102.0.0'
+    implementation 'io.github.libxposed:service:102.0.0'
+    implementation 'com.google.android.material:material:1.14.0'
+}

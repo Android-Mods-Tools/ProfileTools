@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">Profile Tools</string>
+    <string name="work_title">仕事用プロファイル</string>
+    <string name="work_body">Island・Shelter向け</string>
+    <string name="private_title">プライベートスペース</string>
+    <string name="private_warning">再起動などで制限が戻ると、プライベートスペースとデータが削除されることがあります。</string>
+    <string name="regular_title">通常ユーザー</string>
+    <string name="regular_body">ユーザー切り替えを有効化</string>
+    <string name="refresh">状態を確認</string>
+    <string name="enable">許可</string>
+    <string name="restore">元に戻す</string>
+    <string name="open_security">セキュリティ設定</string>
+    <string name="open_users">ユーザー設定</string>
+    <string name="unknown">未確認</string>
+    <string name="restricted">作成制限あり</string>
+    <string name="unrestricted">作成制限なし</string>
+    <string name="additional_limits">端末側の作成条件を満たしていません</string>
+    <string name="working">確認中…</string>
+    <string name="checked">確認済み</string>
+    <string name="error_timeout">Root応答なし</string>
+    <string name="error_root">Rootの許可が必要です</string>
+    <string name="error_owner">この版は、メインユーザーのDevice OwnerがDhizukuの場合に設定を変更できます。</string>
+    <string name="error_primary">端末のメインユーザーからProfile Toolsを開いてください。</string>
+    <string name="error_admin">管理者のポリシーで作成が制限されています。</string>
+    <string name="error_private_exists">データ削除を防ぐため、既存のスペースがある間は復元できません。</string>
+    <string name="error_users_exist">通常ユーザーが追加されている間は復元できません。</string>
+    <string name="error_resetprop">通常ユーザーの上限変更には、Rootマネージャーのresetpropが必要です。</string>
+    <string name="error_change">変更結果を確認できませんでした。端末の状態を確認してから再試行してください。</string>
+    <string name="error_root_or_command">Root接続またはシステムコマンドに失敗</string>
+    <string name="private_oem_disabled">端末側の制限あり。Vectorの「Androidシステム」を確認してください。</string>
+</resources>
