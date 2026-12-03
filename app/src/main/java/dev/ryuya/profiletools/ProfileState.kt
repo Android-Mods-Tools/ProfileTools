@@ -15,7 +15,8 @@ internal class ProfileState(private val app: ProfileToolsApp) {
     data class Result(val fields: Map<String, String>, val error: String? = null)
 
     fun execute(action: String, deadlineMs: Long): Result {
-        if (action == "status") return readState(restoreAllowed = true, deadlineMs)
+        if (action == "status") return readState(restoreAllowed = false, deadlineMs)
+        if (action == "resume") return readState(restoreAllowed = true, deadlineMs)
         val key = action.substringBefore('_')
         require(key in keys && action in listOf("${key}_enable", "${key}_restore"))
         val enable = action.endsWith("_enable")

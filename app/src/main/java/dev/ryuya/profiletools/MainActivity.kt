@@ -25,11 +25,13 @@ class MainActivity : AppCompatActivity() {
     )
 
     private val sections = mutableListOf<Section>()
-    private val controls = mutableListOf<MaterialButton>()
     private lateinit var feedback: TextView
+    private lateinit var refresh: MaterialButton
     private var state = emptyMap<String, String>()
     private var primaryUser = false
-    private var busy = false
+    private var refreshing = false
+    private val pendingSections = mutableSetOf<String>()
+    private val sectionErrors = mutableMapOf<String, String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,16 +50,16 @@ class MainActivity : AppCompatActivity() {
         setContentView(scroll)
         label(content, R.string.app_name, 28)
         feedback = label(content, if (primaryUser) R.string.unknown else R.string.error_primary, 14)
-        button(content, R.string.refresh) { runAction("status") }
+        refresh = button(content, R.string.refresh) { runAction("status") }
         section(content, "work", R.string.work_title, R.string.work_body)
         section(content, "private", R.string.private_title, R.string.private_warning)
         section(content, "regular", R.string.regular_title, R.string.regular_body)
-        render(false)
+        render()
     }
 
     override fun onResume() {
         super.onResume()
-        if (primaryUser) runAction("status")
+        if (primaryUser && pendingSections.isEmpty()) runAction("resume")
     }
 
     private fun section(parent: LinearLayout, key: String, title: Int, description: Int) {
@@ -117,14 +119,21 @@ class MainActivity : AppCompatActivity() {
             setText(title)
             setOnClickListener { click() }
             parent.addView(this)
-            controls += this
         }
 
     private fun runAction(action: String) {
-        if (!primaryUser || busy) return
-        busy = true
-        feedback.setText(R.string.working)
-        render(true)
+        if (!primaryUser) return
+        val section = sections.find { action.startsWith("${it.key}_") }
+        if (section == null) {
+            if (refreshing) return
+            refreshing = true
+            feedback.setText(R.string.working)
+        } else {
+            if (!pendingSections.add(section.key)) return
+            sectionErrors.remove(section.key)
+        }
+        render()
+
         val profiles = (application as ProfileToolsApp).profiles
         ProfileState.commands.execute {
             val result = runCatching {
@@ -133,17 +142,29 @@ class MainActivity : AppCompatActivity() {
             if (result.error in listOf("timeout", "root", "command")) profiles.scheduleRecovery()
             runOnUiThread {
                 if (isDestroyed || isFinishing) return@runOnUiThread
-                busy = false
-                state = result.fields
-                if (result.error == null) feedback.setText(R.string.checked)
-                else feedback.setText(errorMessage(result.error))
-                render(false)
+                // A failed shell without a report must not erase the other cards.
+                if (result.fields.keys.containsAll(listOf("work", "private", "regular"))) {
+                    state = result.fields
+                }
+                if (section == null) {
+                    refreshing = false
+                    if (result.error == null) {
+                        feedback.setText(R.string.checked)
+                        sectionErrors.clear()
+                    } else {
+                        feedback.setText(errorMessage(result.error))
+                    }
+                } else {
+                    pendingSections.remove(section.key)
+                    result.error?.let { sectionErrors[section.key] = it }
+                }
+                render()
             }
         }
     }
 
-    private fun render(busy: Boolean) {
-        controls.forEach { it.isEnabled = primaryUser && !busy }
+    private fun render() {
+        refresh.isEnabled = primaryUser && !refreshing
         sections.forEach { section ->
             val value = state[section.key]
             val ready = when (section.key) {
@@ -152,16 +173,20 @@ class MainActivity : AppCompatActivity() {
                     state["switch"] == "1" && state["switchable"] == "true"
                 else -> true
             }
+            val pending = section.key in pendingSections
+            val error = sectionErrors[section.key]
             section.status.setText(when {
+                pending -> R.string.working
+                error != null -> errorMessage(error)
                 section.key == "private" && value == "false" && !ready && state["private_oem"] == "false" -> R.string.private_oem_disabled
                 value == "true" -> R.string.restricted
                 value == "false" && ready -> R.string.unrestricted
                 value == "false" -> R.string.additional_limits
                 else -> R.string.unknown
             })
-            section.enable.isEnabled = primaryUser && !busy && (value != "false" || !ready)
+            section.enable.isEnabled = primaryUser && !pending && (value != "false" || !ready)
             section.restore.visibility = if (state["${section.key}_changed"] == "true") View.VISIBLE else View.GONE
-            section.restore.isEnabled = primaryUser && !busy
+            section.restore.isEnabled = primaryUser && !pending
         }
     }
 
