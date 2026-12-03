@@ -1,4 +1,4 @@
-package dev.ryuya.profiletools
+package net.ryuya_dev.profiletools
 
 import android.app.job.JobParameters
 import android.app.job.JobService

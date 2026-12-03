@@ -2,16 +2,16 @@ plugins {
     id 'com.android.application' version '9.5.1'
 }
 android {
-    namespace 'dev.ryuya.profiletools'
+    namespace 'net.ryuya_dev.profiletools'
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
     defaultConfig {
-        applicationId 'dev.ryuya.profiletools'
+        applicationId 'net.ryuya_dev.profiletools'
         minSdk 35
         targetSdk 36
-        versionCode 3
-        versionName '0.2.1'
+        versionCode 4
+        versionName '0.2.2'
     }
 }
 dependencies {
