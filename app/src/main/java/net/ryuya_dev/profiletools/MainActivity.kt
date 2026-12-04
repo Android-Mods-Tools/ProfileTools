@@ -6,7 +6,9 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
+import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -48,17 +50,30 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(16), dp(20), dp(20))
         }
-        scroll.addView(content)
+        val contentWidth = if (resources.configuration.screenWidthDp >= 680) dp(640) else -1
+        scroll.addView(content, FrameLayout.LayoutParams(contentWidth, -2, Gravity.CENTER_HORIZONTAL))
         setContentView(scroll)
         scroll.setBackgroundColor(MaterialColors.getColor(scroll, MaterialR.attr.colorSurface))
         label(content, R.string.app_name, MaterialR.style.TextAppearance_Material3_HeadlineSmall,
             MaterialR.attr.colorOnSurface, heading = true)
-        feedback = label(content, if (primaryUser) R.string.unknown else R.string.error_primary,
+        val summary = MaterialCardView(this).apply {
+            radius = dp(20).toFloat()
+            cardElevation = 0f
+            strokeWidth = 0
+            setCardBackgroundColor(MaterialColors.getColor(this, MaterialR.attr.colorSurfaceContainer))
+        }
+        val summaryBody = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(4))
+        }
+        summary.addView(summaryBody)
+        content.addView(summary, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        feedback = label(summaryBody, if (primaryUser) R.string.unknown else R.string.error_primary,
             MaterialR.style.TextAppearance_Material3_BodyLarge, MaterialR.attr.colorOnSurfaceVariant).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setPadding(0, dp(8), 0, 0)
         }
-        refresh = button(content, R.string.refresh) { runAction("status") }
+        refresh = button(summaryBody, R.string.refresh) { runAction("status") }
         section(content, "work", R.string.work_title, R.string.work_body)
         section(content, "private", R.string.private_title, R.string.private_warning)
         section(content, "regular", R.string.regular_title, R.string.regular_body)
@@ -71,22 +86,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun section(parent: LinearLayout, key: String, title: Int, description: Int) {
-        val card = MaterialCardView(this).apply {
-            radius = dp(24).toFloat()
-            cardElevation = 0f
-            strokeWidth = 0
-            setCardBackgroundColor(MaterialColors.getColor(this, MaterialR.attr.colorSurfaceContainerLow))
-        }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(16))
+            setPadding(0, dp(16), 0, dp(12))
         }
-        card.addView(body)
-        parent.addView(card, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(16) })
-        label(body, title, MaterialR.style.TextAppearance_Material3_TitleLarge,
-            MaterialR.attr.colorOnSurface, heading = true)
+        parent.addView(body, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        label(body, title, MaterialR.style.TextAppearance_Material3_TitleMedium,
+            androidx.appcompat.R.attr.colorPrimary, heading = true)
         if (key != "private") label(body, description, MaterialR.style.TextAppearance_Material3_BodyMedium,
             MaterialR.attr.colorOnSurfaceVariant).apply { setPadding(0, dp(2), 0, 0) }
         val status = label(body, R.string.unknown, MaterialR.style.TextAppearance_Material3_BodyLarge,
