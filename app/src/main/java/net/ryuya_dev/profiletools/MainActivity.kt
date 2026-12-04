@@ -77,6 +77,7 @@ class MainActivity : AppCompatActivity() {
         section(content, "work", R.string.work_title, R.string.work_body)
         section(content, "private", R.string.private_title, R.string.private_warning)
         section(content, "regular", R.string.regular_title, R.string.regular_body)
+        content.addView(LicenseDocuments.button(this))
         render()
     }
 
@@ -109,6 +110,10 @@ class MainActivity : AppCompatActivity() {
                     .setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton(R.string.enable) { _, _ -> runAction("private_enable") }
                     .show()
+                    .findViewById<android.widget.TextView>(android.R.id.message)
+                    ?.apply {
+                        setLineSpacing(4 * resources.displayMetrics.density, 1f)
+                    }
             } else {
                 runAction("${key}_enable")
             }
