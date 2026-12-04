@@ -11,7 +11,7 @@
     <string name="restore">元に戻す</string>
     <string name="open_security">セキュリティ設定</string>
     <string name="open_users">ユーザー設定</string>
-    <string name="unknown">未確認</string>
+    <string name="unknown">まだ確認していません</string>
     <string name="restricted">作成制限あり</string>
     <string name="unrestricted">作成制限なし</string>
     <string name="additional_limits">端末側の作成条件を満たしていません</string>

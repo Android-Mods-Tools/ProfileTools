@@ -13,8 +13,10 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.google.android.material.R as MaterialR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textview.MaterialTextView
 
@@ -48,8 +50,14 @@ class MainActivity : AppCompatActivity() {
         }
         scroll.addView(content)
         setContentView(scroll)
-        label(content, R.string.app_name, 28)
-        feedback = label(content, if (primaryUser) R.string.unknown else R.string.error_primary, 14)
+        scroll.setBackgroundColor(MaterialColors.getColor(scroll, MaterialR.attr.colorSurface))
+        label(content, R.string.app_name, MaterialR.style.TextAppearance_Material3_HeadlineSmall,
+            MaterialR.attr.colorOnSurface, heading = true)
+        feedback = label(content, if (primaryUser) R.string.unknown else R.string.error_primary,
+            MaterialR.style.TextAppearance_Material3_BodyLarge, MaterialR.attr.colorOnSurfaceVariant).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            setPadding(0, dp(8), 0, 0)
+        }
         refresh = button(content, R.string.refresh) { runAction("status") }
         section(content, "work", R.string.work_title, R.string.work_body)
         section(content, "private", R.string.private_title, R.string.private_warning)
@@ -63,20 +71,29 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun section(parent: LinearLayout, key: String, title: Int, description: Int) {
-        val card = MaterialCardView(this)
+        val card = MaterialCardView(this).apply {
+            radius = dp(24).toFloat()
+            cardElevation = 0f
+            strokeWidth = 0
+            setCardBackgroundColor(MaterialColors.getColor(this, MaterialR.attr.colorSurfaceContainerLow))
+        }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(13), dp(16), dp(10))
+            setPadding(dp(20), dp(16), dp(20), dp(16))
         }
         card.addView(body)
         parent.addView(card, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(12) })
-        label(body, title, 21)
-        if (key != "private") label(body, description, 13)
-        val status = label(body, R.string.unknown, 15).apply {
+        ).apply { topMargin = dp(16) })
+        label(body, title, MaterialR.style.TextAppearance_Material3_TitleLarge,
+            MaterialR.attr.colorOnSurface, heading = true)
+        if (key != "private") label(body, description, MaterialR.style.TextAppearance_Material3_BodyMedium,
+            MaterialR.attr.colorOnSurfaceVariant).apply { setPadding(0, dp(2), 0, 0) }
+        val status = label(body, R.string.unknown, MaterialR.style.TextAppearance_Material3_BodyLarge,
+            MaterialR.attr.colorOnSurface).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-            setPadding(0, dp(5), 0, dp(5))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            setPadding(0, dp(8), 0, dp(4))
         }
         val enable = button(body, R.string.enable, primary = true) {
             if (key == "private") {
@@ -106,19 +123,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun label(parent: LinearLayout, res: Int, size: Int) =
+    private fun label(parent: LinearLayout, res: Int, style: Int, color: Int, heading: Boolean = false) =
         MaterialTextView(this).apply {
             setText(res)
-            textSize = size.toFloat()
+            setTextAppearance(style)
+            setTextColor(MaterialColors.getColor(this, color))
+            setLineSpacing(dp(2).toFloat(), 1f)
+            isAccessibilityHeading = heading
             parent.addView(this)
         }
 
     private fun button(parent: LinearLayout, title: Int, primary: Boolean = false, click: () -> Unit) =
-        MaterialButton(this, null, if (primary) com.google.android.material.R.attr.materialButtonStyle
-            else com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+        MaterialButton(this, null, if (primary) MaterialR.attr.materialButtonStyle
+            else MaterialR.attr.materialButtonOutlinedStyle).apply {
             setText(title)
+            minHeight = dp(48)
+            minimumHeight = dp(48)
             setOnClickListener { click() }
-            parent.addView(this)
+            parent.addView(this, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) })
         }
 
     private fun runAction(action: String) {

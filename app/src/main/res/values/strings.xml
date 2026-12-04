@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Profile Tools</string>
     <string name="work_title">Work profile</string>
-    <string name="work_body">For Island and Shelter</string>
+    <string name="work_body">For use with Island and Shelter</string>
     <string name="private_title">Private space</string>
     <string name="private_warning">Android may delete the private space and its data if it reapplies the restriction, including after a restart.</string>
     <string name="regular_title">Additional users</string>
@@ -11,7 +11,7 @@
     <string name="restore">Restore</string>
     <string name="open_security">Security settings</string>
     <string name="open_users">User settings</string>
-    <string name="unknown">Unchecked</string>
+    <string name="unknown">Not checked yet</string>
     <string name="restricted">Creation restricted</string>
     <string name="unrestricted">Creation allowed</string>
     <string name="additional_limits">Other Android requirements still apply</string>
