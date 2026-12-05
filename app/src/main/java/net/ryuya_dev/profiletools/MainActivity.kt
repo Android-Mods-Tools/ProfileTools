@@ -73,7 +73,7 @@ class MainActivity : AppCompatActivity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setPadding(0, dp(8), 0, 0)
         }
-        refresh = button(summaryBody, R.string.refresh) { runAction("status") }
+        refresh = button(summaryBody, R.string.refresh, primary = true) { runAction("status") }
         section(content, "work", R.string.work_title, R.string.work_body)
         section(content, "private", R.string.private_title, R.string.private_warning)
         section(content, "regular", R.string.regular_title, R.string.regular_body)
@@ -102,13 +102,13 @@ class MainActivity : AppCompatActivity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setPadding(0, dp(8), 0, dp(4))
         }
-        val enable = button(body, R.string.enable, primary = true) {
+        val enable = button(body, R.string.enable) {
             if (key == "private") {
                 MaterialAlertDialogBuilder(this)
-                    .setTitle(R.string.private_title)
+                    .setTitle(R.string.private_warning_title)
                     .setMessage(R.string.private_warning)
                     .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton(R.string.enable) { _, _ -> runAction("private_enable") }
+                    .setPositiveButton(R.string.private_enable_confirm) { _, _ -> runAction("private_enable") }
                     .show()
                     .findViewById<android.widget.TextView>(android.R.id.message)
                     ?.apply {

@@ -4,6 +4,8 @@
     <string name="work_body">Island・Shelter向け</string>
     <string name="private_title">プライベートスペース</string>
     <string name="private_warning">再起動などで制限が戻ると、プライベートスペースとデータが削除されることがあります。</string>
+    <string name="private_warning_title">プライベートスペースのデータ消失に注意</string>
+    <string name="private_enable_confirm">リスクを理解して許可</string>
     <string name="regular_title">通常ユーザー</string>
     <string name="regular_body">ユーザー切り替えを有効化</string>
     <string name="refresh">状態を確認</string>

@@ -4,6 +4,8 @@
     <string name="work_body">For use with Island and Shelter</string>
     <string name="private_title">Private space</string>
     <string name="private_warning">Android may delete the private space and its data if it reapplies the restriction, including after a restart.</string>
+    <string name="private_warning_title">Private space data may be lost</string>
+    <string name="private_enable_confirm">Allow despite this risk</string>
     <string name="regular_title">Additional users</string>
     <string name="regular_body">Enable Android user switching</string>
     <string name="refresh">Check status</string>
