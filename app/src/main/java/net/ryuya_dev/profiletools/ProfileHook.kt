@@ -11,7 +11,7 @@ import io.github.libxposed.api.XposedModuleInterface.HotReloadingParam
 import io.github.libxposed.api.XposedModuleInterface.HotReloadedParam
 import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
 
-/** Override only the optional OEM resource. UserManager performs every other eligibility check. */
+/** オプションの OEM リソースのみを上書きする。その他の利用可否判定は UserManager 本体に委ねる。 */
 class ProfileHook : XposedModule() {
     private var systemLoader: ClassLoader? = null
     @Volatile private var enabled = false
@@ -35,16 +35,22 @@ class ProfileHook : XposedModule() {
 
     private fun install(loader: ClassLoader): Boolean {
         systemLoader = loader
+        if (!CrashGuard.beginAttempt()) return false
         return runCatching {
             val resources = Resources.getSystem()
             val resourceId = resources.getIdentifier(OEM_PRIVATE_BOOLEAN, "bool", "android")
-            if (resourceId == 0) return true
+            if (resourceId == 0) {
+                CrashGuard.markHealthy()
+                return true
+            }
             val stockValue = TypedValue()
             resources.getValue(resourceId, stockValue, true)
-            if (stockValue.type != TypedValue.TYPE_INT_BOOLEAN || stockValue.data != 0) return true
-            val userManager = loader.loadClass("com.android.server.pm.UserManagerService")
-            val userType = loader.loadClass("com.android.server.pm.UserTypeDetails")
-            val eligibility = userManager.getDeclaredMethod("isUserTypeEnabled", userType)
+            if (stockValue.type != TypedValue.TYPE_INT_BOOLEAN || stockValue.data != 0) {
+                CrashGuard.markHealthy()
+                return true
+            }
+            val prefs = runCatching { getRemotePreferences(DexKitScanner.PREFS_GROUP) }.getOrNull()
+            val eligibility = DexKitScanner.resolveEligibilityMethod(loader, prefs)
             deoptimize(eligibility)
             val getBoolean = Resources::class.java.getDeclaredMethod("getBoolean", Int::class.javaPrimitiveType)
             hook(getBoolean).setId("private-space-oem-resource")
@@ -52,7 +58,8 @@ class ProfileHook : XposedModule() {
                 .intercept { chain ->
                     if (chain.getArg(0) == resourceId && overrideEnabled()) true else chain.proceed()
                 }
-            Log.i(TAG, "Framework resource override ready for $OEM_PRIVATE_BOOLEAN")
+            CrashGuard.markHealthy()
+            Log.i(TAG, "Framework resource override ready for $OEM_PRIVATE_BOOLEAN via ${eligibility.name}")
             true
         }.getOrElse {
             Log.w(TAG, "Could not register the framework resource override", it)

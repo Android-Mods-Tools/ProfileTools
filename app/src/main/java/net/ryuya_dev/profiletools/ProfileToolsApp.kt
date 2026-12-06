@@ -20,7 +20,10 @@ class ProfileToolsApp : Application() {
             override fun onServiceBind(bound: XposedService) {
                 service = bound
                 ProfileState.commands.execute {
-                    if (service === bound) setOemOverride(profiles.wantsPrivate())
+                    if (service === bound) {
+                        setOemOverride(profiles.wantsPrivate())
+                        DexKitScanner.syncSystemServerFeatures(bound)
+                    }
                 }
             }
 
