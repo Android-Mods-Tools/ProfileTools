@@ -30,4 +30,12 @@
     <string name="error_change">変更結果を確認できませんでした。端末の状態を確認してから再試行してください。</string>
     <string name="error_root_or_command">Root接続またはシステムコマンドに失敗</string>
     <string name="private_oem_disabled">端末側の制限あり。Vectorの「Androidシステム」を確認してください。</string>
+    <string name="guard_section_title">クラッシュ保護</string>
+    <string name="guard_section_body">起動時の連続失敗を検知すると system_server フックを自動停止します。ここからブロックを解除できます。</string>
+    <string name="guard_reset_button">クラッシュ保護を解除</string>
+    <string name="guard_reset_dialog_title">クラッシュ保護を解除しますか？</string>
+    <string name="guard_reset_dialog_message">ブロック状態を解除し、次回の system_server 起動またはホットリロード時にフックを再有効化します。</string>
+    <string name="guard_reset_confirm">解除</string>
+    <string name="guard_reset_done">クラッシュ保護を解除しました。次回の再起動またはホットリロード時に反映されます。</string>
+    <string name="guard_reset_unavailable">Vector に接続できませんでした。モジュールが有効か確認してください。</string>
 </resources>

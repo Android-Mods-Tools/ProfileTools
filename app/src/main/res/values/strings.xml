@@ -30,4 +30,12 @@
     <string name="error_change">The operation could not be verified. Check device status before retrying.</string>
     <string name="error_root_or_command">Root or system command failed</string>
     <string name="private_oem_disabled">Firmware restriction active. Check the Android System scope in Vector.</string>
+    <string name="guard_section_title">Crash protection</string>
+    <string name="guard_section_body">Automatically pauses the system_server hook after repeated startup failures. You can clear the block here.</string>
+    <string name="guard_reset_button">Reset crash protection</string>
+    <string name="guard_reset_dialog_title">Reset crash protection?</string>
+    <string name="guard_reset_dialog_message">Clears the crash protection block so the framework hook runs again on the next system_server start or hot reload.</string>
+    <string name="guard_reset_confirm">Reset</string>
+    <string name="guard_reset_done">Crash protection reset. It will take effect on the next system_server start or hot reload.</string>
+    <string name="guard_reset_unavailable">Could not connect to Vector. Check that the module is enabled.</string>
 </resources>

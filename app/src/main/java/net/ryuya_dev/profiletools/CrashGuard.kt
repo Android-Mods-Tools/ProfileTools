@@ -15,22 +15,32 @@ internal object CrashGuard {
     private const val TAG = "ProfileTools"
     private const val DEFAULT_PATH = "/data/system/profiletools_crash_guard.properties"
     internal const val MAX_STRIKES = 3
+    internal const val GUARD_RESET_EPOCH_KEY = "guard_reset_epoch"
 
     internal data class State(
         val moduleVersion: Int = 0,
         val fingerprint: String = "",
         val strikes: Int = 0,
         val disabled: Boolean = false,
+        val resetEpoch: Long = 0L,
     )
 
     internal fun evaluateBegin(
         current: State,
         moduleVersion: Int,
         fingerprint: String,
+        resetEpoch: Long = 0L,
     ): Pair<Boolean, State> {
         val versionChanged = current.moduleVersion != moduleVersion || current.fingerprint != fingerprint
-        val base = if (versionChanged) {
-            State(moduleVersion = moduleVersion, fingerprint = fingerprint, strikes = 0, disabled = false)
+        val epochChanged = resetEpoch > 0L && resetEpoch != current.resetEpoch
+        val base = if (versionChanged || epochChanged) {
+            State(
+                moduleVersion = moduleVersion,
+                fingerprint = fingerprint,
+                strikes = 0,
+                disabled = false,
+                resetEpoch = maxOf(current.resetEpoch, resetEpoch),
+            )
         } else {
             current
         }
@@ -43,17 +53,20 @@ internal object CrashGuard {
             fingerprint = fingerprint,
             strikes = nextStrikes,
             disabled = nextStrikes >= MAX_STRIKES,
+            resetEpoch = maxOf(base.resetEpoch, resetEpoch),
         )
     }
 
     internal fun evaluateHealthy(
         moduleVersion: Int,
         fingerprint: String,
+        resetEpoch: Long = 0L,
     ): State = State(
         moduleVersion = moduleVersion,
         fingerprint = fingerprint,
         strikes = 0,
         disabled = false,
+        resetEpoch = resetEpoch,
     )
 
     @Synchronized
@@ -61,9 +74,10 @@ internal object CrashGuard {
         file: File = File(DEFAULT_PATH),
         moduleVersion: Int = BuildConfig.VERSION_CODE,
         fingerprint: String = Build.FINGERPRINT ?: "",
+        resetEpoch: Long = 0L,
     ): Boolean {
         val current = readState(file)
-        val (allowed, next) = evaluateBegin(current, moduleVersion, fingerprint)
+        val (allowed, next) = evaluateBegin(current, moduleVersion, fingerprint, resetEpoch)
         if (!allowed) {
             Log.w(
                 TAG,
@@ -80,8 +94,10 @@ internal object CrashGuard {
         file: File = File(DEFAULT_PATH),
         moduleVersion: Int = BuildConfig.VERSION_CODE,
         fingerprint: String = Build.FINGERPRINT ?: "",
+        resetEpoch: Long = 0L,
     ) {
-        writeState(file, evaluateHealthy(moduleVersion, fingerprint))
+        val effectiveEpoch = maxOf(readState(file).resetEpoch, resetEpoch)
+        writeState(file, evaluateHealthy(moduleVersion, fingerprint, effectiveEpoch))
     }
 
     internal fun readState(file: File): State = runCatching {
@@ -93,6 +109,7 @@ internal object CrashGuard {
             fingerprint = props.getProperty("fingerprint", ""),
             strikes = props.getProperty("strikes", "0").toIntOrNull() ?: 0,
             disabled = props.getProperty("disabled", "false").toBoolean(),
+            resetEpoch = props.getProperty("resetEpoch", "0").toLongOrNull() ?: 0L,
         )
     }.getOrDefault(State())
 
@@ -105,6 +122,9 @@ internal object CrashGuard {
                 setProperty("fingerprint", state.fingerprint)
                 setProperty("strikes", state.strikes.toString())
                 setProperty("disabled", state.disabled.toString())
+                if (state.resetEpoch > 0L) {
+                    setProperty("resetEpoch", state.resetEpoch.toString())
+                }
             }
             val temp = File(file.parentFile, "${file.name}.tmp")
             FileOutputStream(temp).use { props.store(it, "ProfileTools CrashGuard") }

@@ -35,21 +35,22 @@ class ProfileHook : XposedModule() {
 
     private fun install(loader: ClassLoader): Boolean {
         systemLoader = loader
-        if (!CrashGuard.beginAttempt()) return false
+        val prefs = runCatching { getRemotePreferences(DexKitScanner.PREFS_GROUP) }.getOrNull()
+        val resetEpoch = runCatching { prefs?.getLong(CrashGuard.GUARD_RESET_EPOCH_KEY, 0L) ?: 0L }.getOrDefault(0L)
+        if (!CrashGuard.beginAttempt(resetEpoch = resetEpoch)) return false
         return runCatching {
             val resources = Resources.getSystem()
             val resourceId = resources.getIdentifier(OEM_PRIVATE_BOOLEAN, "bool", "android")
             if (resourceId == 0) {
-                CrashGuard.markHealthy()
+                CrashGuard.markHealthy(resetEpoch = resetEpoch)
                 return true
             }
             val stockValue = TypedValue()
             resources.getValue(resourceId, stockValue, true)
             if (stockValue.type != TypedValue.TYPE_INT_BOOLEAN || stockValue.data != 0) {
-                CrashGuard.markHealthy()
+                CrashGuard.markHealthy(resetEpoch = resetEpoch)
                 return true
             }
-            val prefs = runCatching { getRemotePreferences(DexKitScanner.PREFS_GROUP) }.getOrNull()
             val eligibility = DexKitScanner.resolveEligibilityMethod(loader, prefs)
             deoptimize(eligibility)
             val getBoolean = Resources::class.java.getDeclaredMethod("getBoolean", Int::class.javaPrimitiveType)
@@ -58,7 +59,7 @@ class ProfileHook : XposedModule() {
                 .intercept { chain ->
                     if (chain.getArg(0) == resourceId && overrideEnabled()) true else chain.proceed()
                 }
-            CrashGuard.markHealthy()
+            CrashGuard.markHealthy(resetEpoch = resetEpoch)
             Log.i(TAG, "Framework resource override ready for $OEM_PRIVATE_BOOLEAN via ${eligibility.name}")
             true
         }.getOrElse {

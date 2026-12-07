@@ -45,6 +45,35 @@ class CrashGuardAndDexSpecTest {
     }
 
     @Test
+    fun crashGuardResetsWhenGuiEpochAdvances() {
+        val blocked = CrashGuard.State(
+            moduleVersion = 10,
+            fingerprint = "fp-1",
+            strikes = CrashGuard.MAX_STRIKES,
+            disabled = true,
+            resetEpoch = 100L,
+        )
+        val (stillBlocked, _) = CrashGuard.evaluateBegin(
+            blocked,
+            moduleVersion = 10,
+            fingerprint = "fp-1",
+            resetEpoch = 100L,
+        )
+        assertFalse(stillBlocked)
+
+        val (afterReset, resetState) = CrashGuard.evaluateBegin(
+            blocked,
+            moduleVersion = 10,
+            fingerprint = "fp-1",
+            resetEpoch = 200L,
+        )
+        assertTrue(afterReset)
+        assertEquals(1, resetState.strikes)
+        assertFalse(resetState.disabled)
+        assertEquals(200L, resetState.resetEpoch)
+    }
+
+    @Test
     fun dexKitScannerReadsMatchingCacheAndFallsBackOnMismatch() {
         val signature = DexKitScanner.buildSignature(
             jarLength = 12345L,

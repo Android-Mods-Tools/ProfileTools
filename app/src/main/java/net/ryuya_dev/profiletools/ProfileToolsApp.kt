@@ -42,4 +42,17 @@ class ProfileToolsApp : Application() {
             true
         }.getOrDefault(false)
     }
+
+    /** RemotePreferences のリセットエポックを更新し、system_server のクラッシュ保護ブロックを解除する。 */
+    internal fun resetCrashGuard(): Boolean {
+        val bound = service ?: return false
+        return runCatching {
+            val prefs = bound.getRemotePreferences(DexKitScanner.PREFS_GROUP)
+            val nextEpoch = maxOf(
+                System.currentTimeMillis(),
+                prefs.getLong(CrashGuard.GUARD_RESET_EPOCH_KEY, 0L) + 1L,
+            )
+            prefs.edit().putLong(CrashGuard.GUARD_RESET_EPOCH_KEY, nextEpoch).commit()
+        }.getOrDefault(false)
+    }
 }

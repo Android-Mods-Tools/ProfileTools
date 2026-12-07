@@ -20,6 +20,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textview.MaterialTextView
 
 class MainActivity : AppCompatActivity() {
@@ -77,6 +78,7 @@ class MainActivity : AppCompatActivity() {
         section(content, "work", R.string.work_title, R.string.work_body)
         section(content, "private", R.string.private_title, R.string.private_warning)
         section(content, "regular", R.string.regular_title, R.string.regular_body)
+        crashGuardSection(content)
         content.addView(LicenseDocuments.button(this))
         render()
     }
@@ -124,6 +126,39 @@ class MainActivity : AppCompatActivity() {
             "private" -> button(body, R.string.open_security) { openSettings(Settings.ACTION_SECURITY_SETTINGS) }
             "regular" -> button(body, R.string.open_users) { openSettings("android.settings.USER_SETTINGS") }
         }
+    }
+
+    /** クラッシュ保護の解除セクションを追加する。 */
+    private fun crashGuardSection(parent: LinearLayout) {
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(16), 0, dp(12))
+        }
+        parent.addView(body, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        label(body, R.string.guard_section_title, MaterialR.style.TextAppearance_Material3_TitleMedium,
+            androidx.appcompat.R.attr.colorPrimary, heading = true)
+        label(body, R.string.guard_section_body, MaterialR.style.TextAppearance_Material3_BodyMedium,
+            MaterialR.attr.colorOnSurfaceVariant).apply { setPadding(0, dp(2), 0, dp(4)) }
+        button(body, R.string.guard_reset_button) { confirmResetCrashGuard(parent) }
+    }
+
+    private fun confirmResetCrashGuard(anchor: View) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.guard_reset_dialog_title)
+            .setMessage(R.string.guard_reset_dialog_message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.guard_reset_confirm) { _, _ ->
+                val app = application as ProfileToolsApp
+                ProfileState.commands.execute {
+                    val ok = app.resetCrashGuard()
+                    runOnUiThread {
+                        if (isDestroyed || isFinishing) return@runOnUiThread
+                        val msg = if (ok) R.string.guard_reset_done else R.string.guard_reset_unavailable
+                        Snackbar.make(anchor, msg, Snackbar.LENGTH_LONG).show()
+                    }
+                }
+            }
+            .show()
     }
 
     private fun openSettings(action: String) {
