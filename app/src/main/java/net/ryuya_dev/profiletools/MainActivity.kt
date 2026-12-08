@@ -32,7 +32,9 @@ class MainActivity : AppCompatActivity() {
     private val sections = mutableListOf<Section>()
     private lateinit var feedback: TextView
     private lateinit var refresh: MaterialButton
+    private lateinit var guardStatus: TextView
     private var state = emptyMap<String, String>()
+    private var remoteResetEpoch = 0L
     private var primaryUser = false
     private var refreshing = false
     private val pendingSections = mutableSetOf<String>()
@@ -128,7 +130,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** クラッシュ保護の解除セクションを追加する。 */
+    /** クラッシュ保護の状態表示と解除セクションを追加する。 */
     private fun crashGuardSection(parent: LinearLayout) {
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -139,6 +141,12 @@ class MainActivity : AppCompatActivity() {
             androidx.appcompat.R.attr.colorPrimary, heading = true)
         label(body, R.string.guard_section_body, MaterialR.style.TextAppearance_Material3_BodyMedium,
             MaterialR.attr.colorOnSurfaceVariant).apply { setPadding(0, dp(2), 0, dp(4)) }
+        guardStatus = label(body, R.string.guard_status_unknown, MaterialR.style.TextAppearance_Material3_BodyLarge,
+            MaterialR.attr.colorOnSurfaceVariant).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            setPadding(0, dp(6), 0, dp(4))
+        }
         button(body, R.string.guard_reset_button) { confirmResetCrashGuard(parent) }
     }
 
@@ -151,8 +159,13 @@ class MainActivity : AppCompatActivity() {
                 val app = application as ProfileToolsApp
                 ProfileState.commands.execute {
                     val ok = app.resetCrashGuard()
+                    val latestEpoch = app.lastKnownResetEpoch
                     runOnUiThread {
                         if (isDestroyed || isFinishing) return@runOnUiThread
+                        if (ok) {
+                            remoteResetEpoch = latestEpoch
+                            render()
+                        }
                         val msg = if (ok) R.string.guard_reset_done else R.string.guard_reset_unavailable
                         Snackbar.make(anchor, msg, Snackbar.LENGTH_LONG).show()
                     }
@@ -204,14 +217,17 @@ class MainActivity : AppCompatActivity() {
         }
         render()
 
-        val profiles = (application as ProfileToolsApp).profiles
+        val app = application as ProfileToolsApp
+        val profiles = app.profiles
         ProfileState.commands.execute {
             val result = runCatching {
                 profiles.execute(action, SystemClock.elapsedRealtime() + 30_000L)
             }.getOrElse { ProfileState.Result(emptyMap(), "command") }
+            val latestEpoch = app.readGuardResetEpoch()
             if (result.error in listOf("timeout", "root", "command")) profiles.scheduleRecovery()
             runOnUiThread {
                 if (isDestroyed || isFinishing) return@runOnUiThread
+                remoteResetEpoch = latestEpoch
                 // A failed shell without a report must not erase the other cards.
                 if (result.fields.keys.containsAll(listOf("work", "private", "regular"))) {
                     state = result.fields
@@ -258,6 +274,29 @@ class MainActivity : AppCompatActivity() {
             section.restore.visibility = if (state["${section.key}_changed"] == "true") View.VISIBLE else View.GONE
             section.restore.isEnabled = primaryUser && !pending
         }
+        renderCrashGuardStatus()
+    }
+
+    private fun renderCrashGuardStatus() {
+        val summary = CrashGuard.evaluateUiStatus(
+            reportFields = state,
+            remoteResetEpoch = remoteResetEpoch,
+        )
+        val (text, colorAttr) = when (summary.status) {
+            CrashGuard.UiStatus.BLOCKED ->
+                getString(R.string.guard_status_blocked) to androidx.appcompat.R.attr.colorError
+            CrashGuard.UiStatus.RESET_PENDING ->
+                getString(R.string.guard_status_reset_pending) to androidx.appcompat.R.attr.colorPrimary
+            CrashGuard.UiStatus.ATTEMPTING ->
+                getString(R.string.guard_status_attempting, summary.strikes, CrashGuard.MAX_STRIKES) to
+                    MaterialR.attr.colorOnSurface
+            CrashGuard.UiStatus.HEALTHY ->
+                getString(R.string.guard_status_healthy) to androidx.appcompat.R.attr.colorPrimary
+            CrashGuard.UiStatus.UNKNOWN ->
+                getString(R.string.guard_status_unknown) to MaterialR.attr.colorOnSurfaceVariant
+        }
+        guardStatus.text = text
+        guardStatus.setTextColor(MaterialColors.getColor(guardStatus, colorAttr))
     }
 
     private fun errorMessage(code: String?) = when (code) {

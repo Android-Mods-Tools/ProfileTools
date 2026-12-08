@@ -56,6 +56,27 @@ report() {
             printf '%s_changed=true\n' "$section"
         fi
     done
+    guard_file=/data/system/profiletools_crash_guard.properties
+    printf 'guard_checked=true\n'
+    if [ -f "$guard_file" ] && [ -r "$guard_file" ]; then
+        printf 'guard_present=true\n'
+        while IFS= read -r guard_line || [ -n "$guard_line" ]; do
+            case "$guard_line" in
+                ''|'#'*|'!'*) continue ;;
+                *'='*)
+                    guard_key=${guard_line%%=*}
+                    guard_val=${guard_line#*=}
+                    case "$guard_key" in
+                        moduleVersion|fingerprint|strikes|disabled|resetEpoch)
+                            printf 'guard_prop_%s=%s\n' "$guard_key" "$guard_val"
+                            ;;
+                    esac
+                    ;;
+            esac
+        done < "$guard_file"
+    else
+        printf 'guard_present=false\n'
+    fi
 }
 
 [ "$action" != status ] || { report; exit 0; }

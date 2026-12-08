@@ -32,6 +32,11 @@
     <string name="private_oem_disabled">Firmware restriction active. Check the Android System scope in Vector.</string>
     <string name="guard_section_title">Crash protection</string>
     <string name="guard_section_body">Automatically pauses the system_server hook after repeated startup failures. You can clear the block here.</string>
+    <string name="guard_status_unknown">Status: Not checked yet</string>
+    <string name="guard_status_healthy">Status: Active (normal)</string>
+    <string name="guard_status_attempting">Status: Verifying startup stability (%1$d/%2$d)</string>
+    <string name="guard_status_blocked">Status: Hook paused by crash protection</string>
+    <string name="guard_status_reset_pending">Status: Reset scheduled (applies on next restart or hot reload)</string>
     <string name="guard_reset_button">Reset crash protection</string>
     <string name="guard_reset_dialog_title">Reset crash protection?</string>
     <string name="guard_reset_dialog_message">Clears the crash protection block so the framework hook runs again on the next system_server start or hot reload.</string>

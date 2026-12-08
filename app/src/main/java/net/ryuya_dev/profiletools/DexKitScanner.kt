@@ -15,6 +15,7 @@ import org.luckypray.dexkit.DexKitBridge
  */
 internal object DexKitScanner {
     private const val TAG = "ProfileTools"
+    internal const val SCHEMA_VERSION = 1
     const val PREFS_GROUP = "dexkit_feature_cache"
     const val SERVICES_JAR = "/system/framework/services.jar"
     const val FEATURE_PRIVATE_SPACE_OEM = "private_space_oem_resource"
@@ -37,20 +38,30 @@ internal object DexKitScanner {
         val fromCache: Boolean,
     )
 
+    /** DexKit 探索候補メソッドのテスト可能な表現。 */
+    internal data class MethodCandidate(
+        val declaredClassName: String,
+        val name: String,
+        val param0ClassName: String?,
+        val usingStrings: List<String>,
+    )
+
     internal fun buildSignature(
         jarLength: Long,
         jarLastModified: Long,
         fingerprint: String,
         moduleVersion: Int,
-    ): String = "$moduleVersion|$fingerprint|$jarLength|$jarLastModified"
+        schemaVersion: Int = SCHEMA_VERSION,
+    ): String = "s$schemaVersion|$moduleVersion|$fingerprint|$jarLength|$jarLastModified"
 
     internal fun currentServicesSignature(
         jarPath: String = SERVICES_JAR,
-        fingerprint: String = Build.FINGERPRINT ?: "",
+        fingerprint: String = runCatching { Build.FINGERPRINT ?: "" }.getOrDefault(""),
         moduleVersion: Int = BuildConfig.VERSION_CODE,
+        schemaVersion: Int = SCHEMA_VERSION,
     ): String? {
         val jar = File(jarPath).takeIf { it.isFile && it.canRead() } ?: return null
-        return buildSignature(jar.length(), jar.lastModified(), fingerprint, moduleVersion)
+        return buildSignature(jar.length(), jar.lastModified(), fingerprint, moduleVersion, schemaVersion)
     }
 
     @Synchronized
@@ -62,15 +73,16 @@ internal object DexKitScanner {
 
     /**
      * モジュールアプリプロセス側で services.jar を DexKit 解析し、
-     * 結果を RemotePreferences に永続保存する。
+     * 結果を RemotePreferences へ同期 commit() で永続保存する。
      */
     fun syncSystemServerFeatures(service: XposedService) {
         val jar = File(SERVICES_JAR).takeIf { it.isFile && it.canRead() } ?: return
         val signature = buildSignature(
             jarLength = jar.length(),
             jarLastModified = jar.lastModified(),
-            fingerprint = Build.FINGERPRINT ?: "",
+            fingerprint = runCatching { Build.FINGERPRINT ?: "" }.getOrDefault(""),
             moduleVersion = BuildConfig.VERSION_CODE,
+            schemaVersion = SCHEMA_VERSION,
         )
         val prefs = runCatching { service.getRemotePreferences(PREFS_GROUP) }.getOrNull() ?: return
         if (prefs.getString(KEY_SIGNATURE, null) == signature &&
@@ -86,19 +98,51 @@ internal object DexKitScanner {
                 scanPrivateSpaceEligibility(bridge)
             }
         }.onFailure { error ->
-            Log.w(TAG, "DEXKIT_SCAN_FAILED feature=$FEATURE_PRIVATE_SPACE_OEM", error)
+            runCatching { Log.w(TAG, "DEXKIT_SCAN_FAILED feature=$FEATURE_PRIVATE_SPACE_OEM", error) }
         }.getOrNull() ?: return
 
+        val committed = saveSpecToPrefs(prefs, signature, resolved)
+        if (!committed) {
+            runCatching { Log.w(TAG, "DEXKIT_CACHE_COMMIT_FAILED feature=$FEATURE_PRIVATE_SPACE_OEM") }
+            return
+        }
+        runCatching {
+            Log.i(
+                TAG,
+                "DEXKIT_SYNCED feature=$FEATURE_PRIVATE_SPACE_OEM " +
+                    "${resolved.className}.${resolved.methodName}(${resolved.param0ClassName})",
+            )
+        }
+    }
+
+    /** RemotePreferences へキャッシュ仕様を同期 commit() で保存する。 */
+    internal fun saveSpecToPrefs(
+        prefs: SharedPreferences,
+        signature: String,
+        spec: MethodSpec,
+    ): Boolean = runCatching {
         prefs.edit()
             .putString(KEY_SIGNATURE, signature)
-            .putString(KEY_CLASS, resolved.className)
-            .putString(KEY_METHOD, resolved.methodName)
-            .putString(KEY_PARAM0, resolved.param0ClassName)
-            .apply()
-        Log.i(
-            TAG,
-            "DEXKIT_SYNCED feature=$FEATURE_PRIVATE_SPACE_OEM " +
-                "${resolved.className}.${resolved.methodName}(${resolved.param0ClassName})",
+            .putString(KEY_CLASS, spec.className)
+            .putString(KEY_METHOD, spec.methodName)
+            .putString(KEY_PARAM0, spec.param0ClassName)
+            .commit()
+    }.getOrDefault(false)
+
+    /**
+     * フォールバック探索の候補群から条件に一意一致するメソッドのみを選出する。
+     * 複数候補に一致した場合は誤 deoptimize() を防ぐため null を返す。
+     */
+    internal fun selectUniqueEligibilityCandidate(candidates: List<MethodCandidate>): MethodSpec? {
+        val matched = candidates.filter { candidate ->
+            candidate.name.contains("Enabled", ignoreCase = true) ||
+                candidate.usingStrings.any { it.contains("PRIVATE", ignoreCase = true) }
+        }.singleOrNull() ?: return null
+        return MethodSpec(
+            className = matched.declaredClassName,
+            methodName = matched.name,
+            param0ClassName = matched.param0ClassName ?: FALLBACK_PARAM0,
+            fromCache = true,
         )
     }
 
@@ -111,7 +155,7 @@ internal object DexKitScanner {
                 returnType = "boolean"
                 paramTypes(FALLBACK_PARAM0)
             }
-        }.firstOrNull()
+        }.singleOrNull()
         if (byNameAndParam != null) {
             return MethodSpec(
                 className = byNameAndParam.declaredClassName,
@@ -121,25 +165,23 @@ internal object DexKitScanner {
             )
         }
 
-        // メソッド名が難読化・改名された場合に備え、引数型・戻り値・文字列参照で探索する。
-        val bySignature = bridge.findMethod {
+        // メソッド名が難読化・改名された場合に備え、引数型・戻り値・文字列参照で一意探索する。
+        val candidates = bridge.findMethod {
             searchPackages("com.android.server.pm")
             matcher {
                 declaredClass(FALLBACK_CLASS)
                 returnType = "boolean"
                 paramTypes(FALLBACK_PARAM0)
             }
-        }.firstOrNull { candidate ->
-            candidate.name.contains("Enabled", ignoreCase = true) ||
-                candidate.usingStrings.any { it.contains("PRIVATE", ignoreCase = true) }
-        } ?: return null
-
-        return MethodSpec(
-            className = bySignature.declaredClassName,
-            methodName = bySignature.name,
-            param0ClassName = bySignature.paramTypeNames.firstOrNull() ?: FALLBACK_PARAM0,
-            fromCache = true,
-        )
+        }.map { candidate ->
+            MethodCandidate(
+                declaredClassName = candidate.declaredClassName,
+                name = candidate.name,
+                param0ClassName = candidate.paramTypeNames.firstOrNull(),
+                usingStrings = candidate.usingStrings,
+            )
+        }
+        return selectUniqueEligibilityCandidate(candidates)
     }
 
     internal fun readSpecFromMap(

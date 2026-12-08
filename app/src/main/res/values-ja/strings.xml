@@ -32,6 +32,11 @@
     <string name="private_oem_disabled">端末側の制限あり。Vectorの「Androidシステム」を確認してください。</string>
     <string name="guard_section_title">クラッシュ保護</string>
     <string name="guard_section_body">起動時の連続失敗を検知すると system_server フックを自動停止します。ここからブロックを解除できます。</string>
+    <string name="guard_status_unknown">状態: 未確認</string>
+    <string name="guard_status_healthy">状態: 正常（保護待機中）</string>
+    <string name="guard_status_attempting">状態: 起動安定を確認中（%1$d/%2$d）</string>
+    <string name="guard_status_blocked">状態: クラッシュ保護によりフック停止中</string>
+    <string name="guard_status_reset_pending">状態: 解除予約済み（次回再起動またはホットリロードで反映）</string>
     <string name="guard_reset_button">クラッシュ保護を解除</string>
     <string name="guard_reset_dialog_title">クラッシュ保護を解除しますか？</string>
     <string name="guard_reset_dialog_message">ブロック状態を解除し、次回の system_server 起動またはホットリロード時にフックを再有効化します。</string>
