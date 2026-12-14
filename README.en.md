@@ -2,27 +2,34 @@
 
 [日本語](README.md) · English
 
-[GitHub Releases](https://github.com/Android-Mods-Tools/ProfileTools/releases)
+On devices where Dhizuku is the Device Owner for the primary user, Profile Tools can lift restrictions on creating work profiles (Island or Shelter), Private Space, and additional users.
 
-Allows creating Work Profiles (for Island or Shelter), Private Space, and additional users on Android devices where Dhizuku is set as the Device Owner. Requires Android 15 (API 35) or later and Root access.
+You need an `arm64-v8a` device running Android 15 (API 35) or later and root access. Install or update Profile Tools using the signed APK from [GitHub Releases](https://github.com/Android-Mods-Tools/ProfileTools/releases) or through [Android Mods Manager](https://github.com/Android-Mods-Tools/AndroidModsManager).
 
 ## Usage
 
-1. Open the app in the primary user and grant Root access.
+**Do not store important data in Private Space.** If Android reapplies the restriction early during boot, it may delete Private Space and its data before root access becomes available. To protect that data, **Restore** is unavailable for Private Space while one exists.
+
+1. Open the app as the primary user and grant root access.
 2. Tap **Allow** for the items you want to enable.
-3. Create Work Profiles in Island or Shelter, and create Private Space or additional users in Android Settings.
+3. Create a work profile in Island or Shelter, and create Private Space or additional users in Android Settings.
 
-Some devices also disable Private Space at the firmware level. If the app detects that restriction, enable Profile Tools in a libxposed API 102 framework such as Vector and add **Android System** to its scope. On first setup, the change applies after Vector loads the module.
+Some manufacturers also disable Private Space in the firmware. If the app detects this restriction, enable Profile Tools in a version of Vector that supports libxposed API 102 and add **Android System** to its scope. On first setup, the change takes effect after Vector loads the module.
 
-Status is checked on launch and whenever you return to the screen. If Root is not yet ready after a reboot, only previously allowed items are retried after an interval.
+The app checks the status on launch and whenever you return to the screen. If root access is not yet available after a reboot, the app retries only previously allowed items at intervals.
 
-**Do not store important data in Private Space.** If Android reapplies the restriction early during boot before Root becomes available, it may delete Private Space and its data. Restore operations are also aborted while a Private Space already exists.
+## System scan cache and crash protection
 
-## System discovery cache and crash protection
+When the app connects to Vector and finds no valid cache, it uses DexKit to scan `services.jar` in the app process. It stores the Private Space hook target in a persistent cache keyed by OS build and module version and shares it with `system_server`. After an OS update, open the app once to refresh the cache.
 
-- **`services.jar` scanning and caching**: When connected to Vector, the app resolves the system framework (`services.jar`) hook target from the app process and caches the result per OS build and module version, sharing it so `system_server` does not rescan on every boot. After an OS update, open the app once to refresh the cache.
-- **Crash protection**: Repeated startup failures in `system_server` automatically pause the framework hook. The block clears automatically when the module or OS build is updated, and can also be cleared manually without Root from **Reset crash protection** in the app (takes effect on the next `system_server` start or hot reload).
+Repeated startup failures in `system_server` automatically pause the hook. The **Crash protection** section shows the current status as **Not checked yet**, **Active (normal)**, **Verifying startup stability**, **Hook paused by crash protection**, or **Reset scheduled**.
+
+While connected to Vector, tap **Reset crash protection** to clear the block without root access. The hook resumes on the next `system_server` start or hot reload. Updating the module or OS build also clears the block automatically.
 
 ## Build and license
 
-Build with Android SDK 37.2 and JDK 21 using `./gradlew :app:assembleDebug :app:lintDebug`. See [release instructions](docs/releasing.md) for signed release builds. Licensed under the [MIT License](LICENSE).
+The source version is 0.2.11 (`minSdk` 35, `targetSdk` 36, `compileSdk` 37.2). With JDK 21, Android SDK 37.2, and Build Tools 37.0.0, run `./gradlew :app:assembleDebug :app:lintDebug`. See the [release instructions](docs/releasing.md) to build a signed APK.
+
+The release APK supports only `arm64-v8a` and includes only Japanese and English locales. R8 code shrinking, resource shrinking, and the removal of unnecessary metadata reduce the APK size. JNI libraries are stored uncompressed so they can load directly from the APK.
+
+Profile Tools is licensed under the [MIT License](LICENSE). The app uses Material 3 and automatically applies Dynamic Color on supported devices. Tap **Open-source licenses** to view the app and library licenses in full screen and copy the license text.
