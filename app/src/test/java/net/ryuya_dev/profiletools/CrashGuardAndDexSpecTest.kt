@@ -1,6 +1,7 @@
 package net.ryuya_dev.profiletools
 
 import android.content.SharedPreferences
+import dev.ryuya.xposedkit.CrashGuardPolicy
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -88,6 +89,28 @@ class CrashGuardAndDexSpecTest {
     }
 
     @Test
+    fun crashGuardKeepsOriginalWindowAcrossWrites() {
+        val file = tempFolder.newFile()
+        val start = 1_000L
+        val end = start + CrashGuardPolicy.DEFAULT_STRIKE_WINDOW_MS
+        val first = CrashGuard.evaluateBegin(CrashGuard.State(), 11, "fp-1", nowMs = start).second
+        val second = CrashGuard.evaluateBegin(first, 11, "fp-1", nowMs = end).second
+        assertEquals(2, second.strikes)
+        assertTrue(CrashGuard.writeState(file, second))
+
+        val restored = CrashGuard.readState(file)
+        assertEquals(second, restored)
+        assertEquals(start, restored.windowStartAtMs)
+        assertEquals(end, restored.lastAttemptAtMs)
+
+        // 最後の試行からは 1 ミリ秒でも、最初の試行からの時間窓を過ぎれば数え直す。
+        val (allowed, restarted) = CrashGuard.evaluateBegin(restored, 11, "fp-1", nowMs = end + 1L)
+        assertTrue(allowed)
+        assertEquals(1, restarted.strikes)
+        assertEquals(end + 1L, restarted.windowStartAtMs)
+    }
+
+    @Test
     fun crashGuardMarkHealthyClearsStrikes() {
         val healthy = CrashGuard.evaluateHealthy(moduleVersion = 10, fingerprint = "fp-1")
         assertEquals(0, healthy.strikes)
@@ -141,6 +164,10 @@ class CrashGuardAndDexSpecTest {
         val invalidTarget = File(blockingFile, "guard.properties")
         assertFalse(CrashGuard.writeState(invalidTarget, CrashGuard.State(moduleVersion = 11), logger))
         assertTrue(warnings.isNotEmpty())
+
+        // 保存できない場合も起動は許可し、正常起動の記録は失敗として返す。
+        assertTrue(CrashGuard.beginAttempt(invalidTarget, 11, "fp:16:test", warnLogger = logger))
+        assertFalse(CrashGuard.markHealthy(invalidTarget, 11, "fp:16:test", warnLogger = logger))
     }
 
     @Test

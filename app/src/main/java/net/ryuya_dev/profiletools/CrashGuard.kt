@@ -2,9 +2,11 @@ package net.ryuya_dev.profiletools
 
 import android.os.Build
 import android.util.Log
+import dev.ryuya.xposedkit.CrashGuardPolicy
+import dev.ryuya.xposedkit.CrashGuardState
+import dev.ryuya.xposedkit.CrashGuardStorage
+import dev.ryuya.xposedkit.SystemServerCrashGuard as KitSystemServerCrashGuard
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.StringReader
 import java.util.Properties
 
@@ -15,7 +17,7 @@ import java.util.Properties
 internal object CrashGuard {
     private const val TAG = "ProfileTools"
     internal const val DEFAULT_PATH = "/data/system/profiletools_crash_guard.properties"
-    internal const val MAX_STRIKES = 3
+    internal const val MAX_STRIKES = CrashGuardPolicy.DEFAULT_MAX_STRIKES
     internal const val GUARD_RESET_EPOCH_KEY = "guard_reset_epoch"
 
     internal data class State(
@@ -24,6 +26,28 @@ internal object CrashGuard {
         val strikes: Int = 0,
         val disabled: Boolean = false,
         val resetEpoch: Long = 0L,
+        val lastAttemptAtMs: Long = 0L,
+        val windowStartAtMs: Long = lastAttemptAtMs,
+    )
+
+    private fun State.toKit(): CrashGuardState = CrashGuardState(
+        moduleVersion = moduleVersion,
+        scopeSignature = fingerprint,
+        strikes = strikes,
+        disabled = disabled,
+        resetEpoch = resetEpoch,
+        lastAttemptAtMs = lastAttemptAtMs,
+        windowStartAtMs = windowStartAtMs,
+    )
+
+    private fun CrashGuardState.toState(): State = State(
+        moduleVersion = moduleVersion,
+        fingerprint = scopeSignature,
+        strikes = strikes,
+        disabled = disabled,
+        resetEpoch = resetEpoch,
+        lastAttemptAtMs = lastAttemptAtMs,
+        windowStartAtMs = windowStartAtMs,
     )
 
     /** MainActivity に表示するための保護ステータス区分。 */
@@ -46,44 +70,19 @@ internal object CrashGuard {
         moduleVersion: Int,
         fingerprint: String,
         resetEpoch: Long = 0L,
+        nowMs: Long = System.currentTimeMillis(),
     ): Pair<Boolean, State> {
-        val versionChanged = current.moduleVersion != moduleVersion || current.fingerprint != fingerprint
-        val epochChanged = resetEpoch > 0L && resetEpoch != current.resetEpoch
-        val base = if (versionChanged || epochChanged) {
-            State(
-                moduleVersion = moduleVersion,
-                fingerprint = fingerprint,
-                strikes = 0,
-                disabled = false,
-                resetEpoch = maxOf(current.resetEpoch, resetEpoch),
-            )
-        } else {
-            current
-        }
-        if (base.disabled || base.strikes >= MAX_STRIKES) {
-            return false to base.copy(disabled = true)
-        }
-        val nextStrikes = base.strikes + 1
-        return true to base.copy(
-            moduleVersion = moduleVersion,
-            fingerprint = fingerprint,
-            strikes = nextStrikes,
-            disabled = nextStrikes >= MAX_STRIKES,
-            resetEpoch = maxOf(base.resetEpoch, resetEpoch),
+        val (allowed, next) = CrashGuardPolicy.evaluateBegin(
+            current.toKit(), moduleVersion, fingerprint, resetEpoch, nowMs,
         )
+        return allowed to next.toState()
     }
 
     internal fun evaluateHealthy(
         moduleVersion: Int,
         fingerprint: String,
         resetEpoch: Long = 0L,
-    ): State = State(
-        moduleVersion = moduleVersion,
-        fingerprint = fingerprint,
-        strikes = 0,
-        disabled = false,
-        resetEpoch = resetEpoch,
-    )
+    ): State = CrashGuardPolicy.evaluateHealthy(moduleVersion, fingerprint, resetEpoch).toState()
 
     /**
      * profiles.sh が報告したフィールド群と現在のバージョン・RemotePreferences のリセットエポックから、
@@ -141,19 +140,8 @@ internal object CrashGuard {
         fingerprint: String = safeBuildFingerprint(),
         resetEpoch: Long = 0L,
         warnLogger: (String, Throwable?) -> Unit = ::defaultWarnLog,
-    ): Boolean {
-        val current = readState(file, warnLogger)
-        val (allowed, next) = evaluateBegin(current, moduleVersion, fingerprint, resetEpoch)
-        if (!allowed) {
-            warnLogger(
-                "CRASH_GUARD_BLOCKED module=$moduleVersion strikes=${current.strikes}",
-                null,
-            )
-            return false
-        }
-        writeState(file, next, warnLogger)
-        return true
-    }
+    ): Boolean = KitSystemServerCrashGuard(file.path, TAG, onWarn = warnLogger)
+        .beginAttempt(moduleVersion, fingerprint, resetEpoch, file = file)
 
     @Synchronized
     fun markHealthy(
@@ -172,18 +160,11 @@ internal object CrashGuard {
         warnLogger: (String, Throwable?) -> Unit = ::defaultWarnLog,
     ): State {
         if (!file.exists()) return State()
-        return runCatching {
-            if (!file.isFile || !file.canRead()) {
-                warnLogger("CRASH_GUARD_READ_UNAVAILABLE path=${file.path}", null)
-                return@runCatching State()
-            }
-            val props = Properties()
-            FileInputStream(file).use { props.load(it) }
-            stateFromProperties(props)
-        }.getOrElse { error ->
-            warnLogger("CRASH_GUARD_READ_FAILED path=${file.path}", error)
-            State()
+        if (!file.isFile || !file.canRead()) {
+            warnLogger("CRASH_GUARD_READ_UNAVAILABLE path=${file.path}", null)
+            return State()
         }
+        return CrashGuardStorage.read(file, signatureKey = "fingerprint", onWarn = warnLogger).toState()
     }
 
     /** 一時ファイルへ書き出し fd.sync() 後に原子リネームし、I/O・SELinux 例外は必ずログに記録する。 */
@@ -191,37 +172,13 @@ internal object CrashGuard {
         file: File,
         state: State,
         warnLogger: (String, Throwable?) -> Unit = ::defaultWarnLog,
-    ): Boolean = runCatching {
-        val parent = file.parentFile
-        if (parent != null && !parent.exists() && !parent.mkdirs() && !parent.exists()) {
-            warnLogger("CRASH_GUARD_MKDIR_FAILED path=${parent.path}", null)
-            return false
-        }
-        val props = Properties().apply {
-            setProperty("moduleVersion", state.moduleVersion.toString())
-            setProperty("fingerprint", state.fingerprint)
-            setProperty("strikes", state.strikes.toString())
-            setProperty("disabled", state.disabled.toString())
-            if (state.resetEpoch > 0L) {
-                setProperty("resetEpoch", state.resetEpoch.toString())
-            }
-        }
-        val temp = File(parent, "${file.name}.tmp")
-        FileOutputStream(temp).use { out ->
-            props.store(out, "ProfileTools CrashGuard")
-            out.flush()
-            out.fd.sync()
-        }
-        if (!temp.renameTo(file)) {
-            temp.delete()
-            warnLogger("CRASH_GUARD_RENAME_FAILED path=${file.path}", null)
-            return false
-        }
-        true
-    }.getOrElse { error ->
-        warnLogger("CRASH_GUARD_WRITE_FAILED path=${file.path}", error)
-        false
-    }
+    ): Boolean = CrashGuardStorage.write(
+        file,
+        state.toKit(),
+        signatureKey = "fingerprint",
+        comment = "ProfileTools CrashGuard",
+        onWarn = warnLogger,
+    )
 
     private fun stateFromProperties(props: Properties): State = State(
         moduleVersion = props.getProperty("moduleVersion", "0").toIntOrNull() ?: 0,

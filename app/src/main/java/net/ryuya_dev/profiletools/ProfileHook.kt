@@ -5,6 +5,7 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import android.util.TypedValue
+import dev.ryuya.xposedkit.InlineDeoptimizer
 import io.github.libxposed.api.XposedInterface.ExceptionMode
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.HotReloadedParam
@@ -74,8 +75,14 @@ class ProfileHook : XposedModule() {
                 return true
             }
             val eligibility = DexKitScanner.resolveEligibilityMethod(loader, prefs)
-            deoptimize(eligibility)
             val getBoolean = Resources::class.java.getDeclaredMethod("getBoolean", Int::class.javaPrimitiveType)
+            // system_server では DexKit をロードせず、リフレクションだけで両クラスの最適化を解除する。
+            InlineDeoptimizer.deoptimizeClasses(
+                this,
+                getBoolean.declaringClass,
+                eligibility.declaringClass,
+                onError = { member, error -> Log.w(TAG, "deoptimize failed: $member", error) },
+            )
             hook(getBoolean).setId("private-space-oem-resource")
                 .setExceptionMode(ExceptionMode.PROTECTIVE)
                 .intercept { chain ->
