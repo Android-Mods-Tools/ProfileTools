@@ -28,7 +28,7 @@ Vector に接続中に「クラッシュ保護を解除」を押すと、次回�
 
 ## ビルド・ライセンス
 
-ソースのバージョンは 0.2.11 です（`minSdk` 35、`targetSdk` 36、`compileSdk` 37.2）。JDK 21、Android SDK 37.2、Build Tools 37.0.0 で `./gradlew :app:assembleDebug :app:lintDebug` を実行します。署名済み APK の作成方法は[リリース手順](docs/releasing.md)を参照してください。
+ソースのバージョンは 0.2.13 です（`minSdk` 35、`targetSdk` 36、`compileSdk` 37.2）。JDK 21、Android SDK 37.2、Build Tools 37.0.0 で `./gradlew :app:assembleDebug :app:lintDebug` を実行します。署名済み APK の作成方法は[リリース手順](docs/releasing.md)を参照してください。
 
 配布 APK は `arm64-v8a` 専用で、ロケールは日本語と英語のみです。R8 によるコード縮小とリソース縮小を有効にし、不要なメタデータを除外して軽量化しています。JNI ライブラリは APK から直接読み込めるように非圧縮で格納します。
 
