@@ -10,8 +10,8 @@ android {
         applicationId 'net.ryuya_dev.profiletools'
         minSdk 35
         targetSdk 36
-        versionCode 15
-        versionName '0.2.13'
+        versionCode 16
+        versionName '0.2.14'
         ndk {
             // 64bit arm64-v8a 専用のため libdexkit.so 等の不要 ABI を除外して APK を軽量化
             abiFilters 'arm64-v8a'
