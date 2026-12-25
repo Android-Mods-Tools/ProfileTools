@@ -20,15 +20,15 @@ The app checks the status on launch and whenever you return to the screen. If ro
 
 ## System scan cache and crash protection
 
-When the app connects to Vector and finds no valid cache, it uses DexKit to scan `services.jar` in the app process. It stores the Private Space hook target in a persistent cache keyed by OS build and module version and shares it with `system_server`. After an OS update, open the app once to refresh the cache.
+Devices that need the firmware override use a cached scan of `services.jar`. If the cache is missing or outdated when Vector connects, the app runs DexKit in its own process. It stores the Private Space hook target in a persistent cache keyed by OS build and module version and shares it with `system_server`. After an OS update, open the app once to refresh the cache.
 
-Repeated startup failures in `system_server` automatically pause the hook. The **Crash protection** section shows the current status as **Not checked yet**, **Active (normal)**, **Verifying startup stability**, **Hook paused by crash protection**, or **Reset scheduled**.
+Repeated startup failures in `system_server` automatically pause the hook. The **Crash protection** section shows the current startup attempt or whether the hook has paused. It also identifies missing, unreadable, and invalid records. Hot reload is deferred during the initial 50-second stability check.
 
 While connected to Vector, tap **Reset crash protection** to clear the block without root access. The hook resumes on the next `system_server` start or hot reload. Updating the module or OS build also clears the block automatically.
 
 ## Build and license
 
-The source version is 0.2.13 (`minSdk` 35, `targetSdk` 36, `compileSdk` 37.2). With JDK 21, Android SDK 37.2, and Build Tools 37.0.0, run `./gradlew :app:assembleDebug :app:lintDebug`. See the [release instructions](docs/releasing.md) to build a signed APK.
+The source version is 0.2.15 (`minSdk` 35, `targetSdk` 36, `compileSdk` 37.2). With JDK 21, Android SDK 37.2, and Build Tools 37.0.0, run `./gradlew :app:assembleDebug :app:lintDebug`. See the [release instructions](docs/releasing.md) to build a signed APK.
 
 The release APK supports only `arm64-v8a` and includes only Japanese and English locales. R8 code shrinking, resource shrinking, and the removal of unnecessary metadata reduce the APK size. JNI libraries are stored uncompressed so they can load directly from the APK.
 

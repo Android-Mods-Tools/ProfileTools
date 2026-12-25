@@ -153,10 +153,10 @@ class CrashGuardAndDexSpecTest {
         val warnings = mutableListOf<String>()
         val logger: (String, Throwable?) -> Unit = { message, _ -> warnings += message }
 
-        assertTrue(CrashGuard.beginAttempt(guardFile, moduleVersion = 11, fingerprint = "fp:16:test", warnLogger = logger))
-        assertEquals(1, CrashGuard.readState(guardFile, logger).strikes)
-        assertTrue(CrashGuard.markHealthy(guardFile, moduleVersion = 11, fingerprint = "fp:16:test", warnLogger = logger))
-        assertEquals(0, CrashGuard.readState(guardFile, logger).strikes)
+        val attempt = requireNotNull(CrashGuard.beginAttempt(guardFile, 11, "fp:16:test", warnLogger = logger))
+        assertEquals(1, CrashGuard.readState(guardFile).strikes)
+        assertTrue(CrashGuard.markHealthy(attempt))
+        assertEquals(0, CrashGuard.readState(guardFile).strikes)
         assertTrue(warnings.isEmpty())
 
         // 書込不能パス（親が通常ファイル）に対して書込エラーが黙殺されずログ記録されることを検証
@@ -165,9 +165,80 @@ class CrashGuardAndDexSpecTest {
         assertFalse(CrashGuard.writeState(invalidTarget, CrashGuard.State(moduleVersion = 11), logger))
         assertTrue(warnings.isNotEmpty())
 
-        // 保存できない場合も起動は許可し、正常起動の記録は失敗として返す。
-        assertTrue(CrashGuard.beginAttempt(invalidTarget, 11, "fp:16:test", warnLogger = logger))
-        assertFalse(CrashGuard.markHealthy(invalidTarget, 11, "fp:16:test", warnLogger = logger))
+        // 読み出せない既存記録は初回起動と見なさない。
+        assertNull(CrashGuard.beginAttempt(invalidTarget, 11, "fp:16:test", warnLogger = logger))
+        assertFalse(CrashGuard.markHealthy(attempt))
+    }
+
+    private fun report(file: File): Map<String, String> = buildMap {
+        put("guard_status", "present")
+        for (line in file.readLines()) {
+            if ('=' in line && !line.startsWith("#")) {
+                put("guard_prop_${line.substringBefore('=')}", line.substringAfter('='))
+            }
+        }
+    }
+
+    @Test
+    fun staleHealthCannotClearANewerAttemptOrItsResetEpoch() {
+        val file = File(tempFolder.root, "guard.properties")
+        val first = requireNotNull(CrashGuard.beginAttempt(file, 17, "fp", 4L))
+        val second = requireNotNull(CrashGuard.beginAttempt(file, 17, "fp", 4L))
+        val before = file.readText()
+        assertFalse(CrashGuard.markHealthy(first))
+        assertEquals(before, file.readText())
+        val reset = requireNotNull(CrashGuard.beginAttempt(file, 17, "fp", 5L))
+        assertFalse(CrashGuard.markHealthy(second))
+        assertTrue(CrashGuard.markHealthy(reset))
+        assertEquals(5L, CrashGuard.readState(file).resetEpoch)
+        assertFalse(CrashGuard.markHealthy(reset))
+    }
+
+    @Test
+    fun thirdAttemptIsRunningUntilNextStartIsActuallyBlocked() {
+        val file = File(tempFolder.root, "third.properties")
+        repeat(CrashGuard.MAX_STRIKES) { index ->
+            assertNotNull(CrashGuard.beginAttempt(file, 17, "fp"))
+            val summary = CrashGuard.evaluateUiStatus(report(file), 17, "fp")
+            assertEquals(CrashGuard.UiStatus.ATTEMPTING, summary.status)
+            assertEquals(index + 1, summary.strikes)
+        }
+        assertNull(CrashGuard.beginAttempt(file, 17, "fp"))
+        assertEquals(CrashGuard.UiStatus.BLOCKED, CrashGuard.evaluateUiStatus(report(file), 17, "fp").status)
+    }
+
+    @Test
+    fun corruptOrUnreadableRecordIsNeverHealthy() {
+        val file = tempFolder.newFile()
+        file.writeText("moduleVersion=17\nstrikes=invalid\n")
+        assertNull(CrashGuard.beginAttempt(file, 17, "fp"))
+        assertEquals(CrashGuard.UiStatus.INVALID, CrashGuard.evaluateUiStatus(report(file), 17, "fp").status)
+        assertEquals(CrashGuard.UiStatus.UNREADABLE, CrashGuard.evaluateUiStatus(
+            mapOf("guard_status" to "unreadable"), 17, "fp",
+        ).status)
+        file.delete()
+        val attempt = requireNotNull(CrashGuard.beginAttempt(file, 17, "fp"))
+        file.writeText("broken")
+        assertFalse(CrashGuard.markHealthy(attempt))
+        assertEquals("broken", file.readText())
+    }
+
+    @Test
+    fun failedRemoteEpochStaysUnconfirmedUntilANewConnectionReadsIt() {
+        val tracker = GuardEpochTracker()
+        val first = tracker.currentGeneration()
+        assertEquals(4L, tracker.observe(first, 4L))
+        assertFalse(tracker.committed(first, 5L, false))
+        assertEquals(4L, tracker.observe(first, 5L))
+        assertFalse(tracker.committed(first, 6L, false))
+        assertEquals(4L, tracker.observe(first, 5L))
+        tracker.reconnect()
+        val next = tracker.currentGeneration()
+        assertFalse(tracker.committed(first, 7L, true))
+        assertEquals(4L, tracker.observe(first, 7L))
+        assertEquals(5L, tracker.observe(next, 5L))
+        assertTrue(tracker.committed(next, 8L, true))
+        assertEquals(8L, tracker.confirmed)
     }
 
     @Test
@@ -188,28 +259,18 @@ class CrashGuardAndDexSpecTest {
             ),
         )
 
-        // profiles.sh が出力するのと同じ形式で生行を収集
-        val reportFields = LinkedHashMap<String, String>()
-        reportFields["guard_checked"] = "true"
-        reportFields["guard_present"] = "true"
-        guardFile.readLines().forEach { line ->
-            if (line.isBlank() || line.startsWith("#")) return@forEach
-            val idx = line.indexOf('=')
-            if (idx > 0) {
-                reportFields["guard_prop_${line.substring(0, idx)}"] = line.substring(idx + 1)
-            }
-        }
+        val reportFields = report(guardFile)
 
         // 未確認時は UNKNOWN
         assertEquals(
             CrashGuard.UiStatus.UNKNOWN,
             CrashGuard.evaluateUiStatus(emptyMap(), currentModuleVersion = 11, currentFingerprint = fingerprint).status,
         )
-        // ファイル未作成時は HEALTHY
+        // ファイルが未作成の場合は正常記録と区別する。
         assertEquals(
-            CrashGuard.UiStatus.HEALTHY,
+            CrashGuard.UiStatus.MISSING,
             CrashGuard.evaluateUiStatus(
-                mapOf("guard_checked" to "true", "guard_present" to "false"),
+                mapOf("guard_status" to "missing"),
                 currentModuleVersion = 11,
                 currentFingerprint = fingerprint,
             ).status,

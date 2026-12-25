@@ -5,129 +5,204 @@ import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
-import java.io.File
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 internal class ProfileState internal constructor(
     private val prefs: SharedPreferences,
     private val cancelRecoveryJob: () -> Unit,
-    private val scheduleRecoveryJob: () -> Unit,
+    private val scheduleRecoveryJob: () -> Boolean,
     private val setOemOverride: (Boolean) -> Boolean,
-    private val runRoot: (action: String, deadlineMs: Long) -> Result,
+    private val needsOemOverride: () -> Boolean = { false },
+    private val runRoot: (String, Long, CommandCancellation) -> Result,
 ) {
     constructor(app: ProfileToolsApp) : this(
         prefs = app.getSharedPreferences("requested_profiles", Context.MODE_PRIVATE),
         cancelRecoveryJob = { app.getSystemService(JobScheduler::class.java).cancel(RECOVERY_JOB_ID) },
         scheduleRecoveryJob = { enqueueRecovery(app) },
         setOemOverride = app::setOemOverride,
-        runRoot = { action, deadlineMs -> executeRoot(app, action, deadlineMs) },
+        needsOemOverride = { app.oemResourceId != 0 },
+        runRoot = { action, deadline, cancellation -> RootCommand.execute(app, action, deadline, cancellation) },
     )
 
-    private val keys = listOf("work", "private", "regular")
+    data class Result(
+        val fields: Map<String, String>,
+        val error: String? = null,
+        val sectionErrors: Map<String, String> = emptyMap(),
+        val reportError: String? = null,
+        val scheduleFailed: Boolean = false,
+    ) {
+        val shouldRetry: Boolean get() = error in transientErrors || reportError in transientErrors ||
+            sectionErrors.values.any { it in transientErrors }
+    }
 
-    data class Result(val fields: Map<String, String>, val error: String? = null)
+    // commit が失敗してもメモリ上の値は変わり得る。次の処理前に必ず再保存する。
+    private val pendingSaves = mutableMapOf<String, Boolean>()
 
-    fun execute(action: String, deadlineMs: Long): Result {
-        if (action == "status") return readState(restoreAllowed = false, deadlineMs)
-        if (action == "resume") return readState(restoreAllowed = true, deadlineMs)
-        val key = action.substringBefore('_')
-        require(key in keys && action in listOf("${key}_enable", "${key}_restore"))
-        val enable = action.endsWith("_enable")
-        val result = runRoot(action, deadlineMs)
-        if (result.error != null) {
-            val latest = runRoot("status", deadlineMs)
-            return Result(latest.fields, result.error)
-        }
-
-        // 復元に失敗しても次回起動時に再適用できるよう、成功後にだけ要求を更新する。
-        save(key, enable)
-        if (key == "private") {
-            if (!enable) {
-                setOemOverride(false)
-            } else if (result.fields["private_oem"] == "false" && setOemOverride(true)) {
-                return readState(restoreAllowed = false, deadlineMs)
-            }
+    private fun command(action: String, deadlineMs: Long, cancellation: CommandCancellation): Result {
+        if (cancellation.isStopped) return Result(emptyMap(), "cancelled")
+        val result = runRoot(action, deadlineMs, cancellation)
+        if (result.error != null || result.reportError != null) return result
+        if (!RootCommand.validReport(result.fields)) {
+            return if (action == "status") Result(emptyMap(), "unreadable")
+                else Result(emptyMap(), reportError = "unreadable")
         }
         return result
     }
 
-    fun readState(restoreAllowed: Boolean, deadlineMs: Long): Result {
-        var result = runRoot("status", deadlineMs)
-        if (!restoreAllowed || result.error != null) return result
-        for (key in keys.filter { prefs.getBoolean(it, false) }) {
+    private fun Result.withRequests(): Result {
+        if (fields.isEmpty()) return this
+        return copy(fields = fields + keys.associate { "${it}_requested" to prefs.getBoolean(it, false).toString() })
+    }
+
+    fun execute(action: String, deadlineMs: Long): Result {
+        if (action == "status" || action == "resume") return readState(action == "resume", deadlineMs)
+        val key = action.substringBefore('_')
+        require(key in keys && action in listOf("${key}_enable", "${key}_restore"))
+        val enable = action.endsWith("_enable")
+        val cancellation = CommandCancellation()
+        if (!retrySaves()) return Result(emptyMap(), "save")
+        var result = command(action, deadlineMs, cancellation)
+        if (result.error != null) {
+            if (result.error in commonErrors) return result
+            val latest = command("status", deadlineMs, cancellation)
+            return result.copy(fields = latest.fields, reportError = latest.error).withRequests()
+        }
+
+        // 操作完了後の表示取得に失敗しても、復元済みの要求を再適用しない。
+        val oem = key == "private" && (needsOemOverride() || result.fields["private_oem"] == "false" ||
+            prefs.getBoolean(OEM_REQUIRED, false))
+        if (!save(key, enable, oem)) return result.copy(error = "save").withRequests()
+        if (oem) {
+            val error = syncOem(enable)
+            if (error != null) return result.copy(sectionErrors = mapOf(key to error)).withRequests()
+            val latest = command("status", deadlineMs, cancellation)
+            result = Result(latest.fields, reportError = latest.error)
+        }
+        return result.withRequests()
+    }
+
+    fun readState(
+        restoreAllowed: Boolean,
+        deadlineMs: Long,
+        cancellation: CommandCancellation = CommandCancellation(),
+    ): Result {
+        if (cancellation.isStopped) return Result(emptyMap(), "cancelled")
+        if (!retrySaves()) return Result(emptyMap(), "save")
+        var result = command("status", deadlineMs, cancellation)
+        if (result.error != null) return result
+        val errors = mutableMapOf<String, String>()
+        for (key in keys) {
+            if (cancellation.isStopped) return Result(emptyMap(), "cancelled", errors)
+            val requested = prefs.getBoolean(key, false)
             val fields = result.fields
-            val needsApply = fields[key] == "true" ||
-                (key in listOf("private", "regular") && (fields["max"]?.toIntOrNull() ?: 0) < 2) ||
+            val max = fields.getValue("max").toInt()
+            val needsApply = fields[key] == "true" || (key != "work" && max < 2) ||
                 (key == "regular" && (fields["switchable"] != "true" || fields["switch"] != "1"))
-            if (needsApply) {
-                val applied = runRoot("${key}_enable", deadlineMs)
-                if (applied.error != null) return Result(fields, applied.error)
+            if (restoreAllowed && requested && needsApply) {
+                val applied = command("${key}_enable", deadlineMs, cancellation)
+                if (applied.error != null) {
+                    if (applied.error in commonErrors) return applied.copy(sectionErrors = errors)
+                    errors[key] = applied.error
+                    continue
+                }
+                if (applied.reportError != null) return applied.copy(sectionErrors = errors)
                 result = applied
             }
-            if (key == "private" && fields["private_oem"] == "false") {
-                setOemOverride(true)
+            if (key != "private" || cancellation.isStopped) continue
+            val pending = prefs.getBoolean(OEM_PENDING, false)
+            if (pending || (restoreAllowed && requested && result.fields["private_oem"] == "false")) {
+                val error = syncOem(requested)
+                if (error != null) {
+                    errors[key] = error
+                } else {
+                    val latest = command("status", deadlineMs, cancellation)
+                    if (latest.error != null) return Result(emptyMap(), sectionErrors = errors, reportError = latest.error)
+                    result = latest
+                }
             }
         }
-        return result
+        return result.copy(sectionErrors = errors).withRequests()
     }
 
     fun wantsPrivate() = prefs.getBoolean("private", false)
 
-    fun hasRequestedProfiles() = keys.any { prefs.getBoolean(it, false) }
+    @Synchronized
+    fun hasRequestedProfiles() = pendingSaves.isNotEmpty() || prefs.getBoolean(OEM_PENDING, false) ||
+        keys.any { prefs.getBoolean(it, false) }
 
-    private fun save(key: String, allowed: Boolean) {
-        prefs.edit().putBoolean(key, allowed).commit()
-        if (!hasRequestedProfiles()) cancelRecoveryJob()
+    fun syncOnConnection(write: (Boolean) -> Boolean): String? {
+        if (!retrySaves()) return "save"
+        return syncOem(wantsPrivate(), write)
     }
 
-    fun scheduleRecovery() {
-        if (!hasRequestedProfiles()) return
-        scheduleRecoveryJob()
+    private fun syncOem(enabled: Boolean, write: (Boolean) -> Boolean = setOemOverride): String? {
+        val pending = prefs.getBoolean(OEM_PENDING, false)
+        if (!write(enabled)) {
+            if (!pending && !persist(mapOf(OEM_PENDING to true, OEM_REQUIRED to true))) return "save"
+            return "oem"
+        }
+        if (pending && !persist(mapOf(OEM_PENDING to false, OEM_REQUIRED to enabled))) return "save"
+        return null
+    }
+
+    @Synchronized
+    private fun save(key: String, allowed: Boolean, oem: Boolean): Boolean {
+        val changes = mutableMapOf(key to allowed)
+        if (oem) {
+            changes[OEM_REQUIRED] = true
+            changes[OEM_PENDING] = true
+        }
+        return persist(changes)
+    }
+
+    @Synchronized
+    private fun retrySaves() = pendingSaves.isEmpty() || persist(pendingSaves.toMap())
+
+    @Synchronized
+    private fun persist(changes: Map<String, Boolean>): Boolean {
+        pendingSaves.putAll(changes)
+        val saved = runCatching {
+            val editor = prefs.edit()
+            for ((key, value) in pendingSaves) editor.putBoolean(key, value)
+            // 同値の再保存でもディスク書き込みを省略させない。
+            if (retrying) editor.putBoolean(WRITE_TOGGLE, !prefs.getBoolean(WRITE_TOGGLE, false))
+            editor.commit()
+        }.getOrDefault(false)
+        retrying = !saved
+        if (saved) {
+            pendingSaves.clear()
+            if (!hasRequestedProfiles()) cancelRecoveryJob()
+        }
+        return saved
+    }
+
+    private var retrying = false
+
+    @Synchronized
+    fun scheduleRecovery(): Boolean {
+        if (!hasRequestedProfiles()) return true
+        return runCatching(scheduleRecoveryJob).getOrDefault(false)
     }
 
     companion object {
         const val RECOVERY_JOB_ID = 1
+        private const val OEM_REQUIRED = "oem_required"
+        private const val OEM_PENDING = "oem_pending"
+        private const val WRITE_TOGGLE = "write_toggle"
+        private val keys = listOf("work", "private", "regular")
+        private val commonErrors = setOf("root", "timeout", "command", "cancelled", "primary", "unreadable")
+        private val transientErrors = setOf("root", "timeout", "command", "unreadable", "save")
         val commands = Executors.newSingleThreadExecutor()
 
-        private fun enqueueRecovery(app: ProfileToolsApp) {
+        private fun enqueueRecovery(app: ProfileToolsApp): Boolean {
             val scheduler = app.getSystemService(JobScheduler::class.java)
-            if (scheduler.getPendingJob(RECOVERY_JOB_ID) != null) return
-            scheduler.schedule(
+            if (scheduler.getPendingJob(RECOVERY_JOB_ID) != null) return true
+            return scheduler.schedule(
                 JobInfo.Builder(RECOVERY_JOB_ID, ComponentName(app, ProfileRecoveryJob::class.java))
                     .setMinimumLatency(2_000L)
                     .setBackoffCriteria(30_000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
                     .build()
-            )
-        }
-
-        private fun executeRoot(app: ProfileToolsApp, action: String, deadlineMs: Long): Result {
-            val timeLeft = deadlineMs - android.os.SystemClock.elapsedRealtime()
-            if (timeLeft <= 0) return Result(emptyMap(), "timeout")
-            val directory = File(app.filesDir, "restore").absolutePath
-            val quotedDirectory = "'" + directory.replace("'", "'\\''") + "'"
-            val temp = File.createTempFile("profile-result-", ".txt", app.cacheDir)
-            return try {
-                val script = app.assets.open("profiles.sh").use { it.readBytes() }
-                val process = ProcessBuilder("su", "-c", "/system/bin/sh -s -- $action $quotedDirectory")
-                    .redirectErrorStream(true).redirectOutput(temp).start()
-                try {
-                    process.outputStream.use { it.write(script) }
-                    if (!process.waitFor(timeLeft, TimeUnit.MILLISECONDS)) return Result(emptyMap(), "timeout")
-                    val output = temp.readLines().mapNotNull { line ->
-                        val split = line.indexOf('=')
-                        if (split < 0) null else line.substring(0, split) to line.substring(split + 1)
-                    }.toMap()
-                    val error = if (process.exitValue() == 0) null else output["ERROR"] ?: "command"
-                    Result(output, error)
-                } finally {
-                    if (process.isAlive) process.destroyForcibly()
-                }
-            } catch (_: java.io.IOException) {
-                Result(emptyMap(), "root")
-            } finally {
-                temp.delete()
-            }
+            ) == JobScheduler.RESULT_SUCCESS
         }
     }
 }

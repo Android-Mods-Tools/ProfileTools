@@ -11,6 +11,7 @@ import java.lang.reflect.Proxy
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import net.ryuya_dev.profiletools.ProfileState.Result as ProfileResult
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -29,7 +30,13 @@ private inline fun <reified T : Any> stub(handler: InvocationHandler): T =
 private class ProfileFixture(vararg initial: Pair<String, Boolean>) {
     val requested = mutableMapOf(*initial)
     val events = mutableListOf<String>()
-    val latest = ProfileResult(mapOf("max" to "1", "private_oem" to "false"))
+    var latest = ProfileResult(mapOf(
+        "work" to "false", "private" to "false", "regular" to "false",
+        "max" to "4", "switch" to "1", "switchable" to "true", "private_ready" to "unknown",
+    ))
+    var commits = true
+    var schedules = true
+    var onStatus: () -> Unit = {}
 
     private val prefs = stub<SharedPreferences> { _, method, args ->
         when (method.name) {
@@ -54,7 +61,7 @@ private class ProfileFixture(vararg initial: Pair<String, Boolean>) {
                 "commit" -> {
                     requested.putAll(pending)
                     events += "save"
-                    true
+                    commits
                 }
                 else -> error("想定外の編集操作: $method")
             }
@@ -63,42 +70,51 @@ private class ProfileFixture(vararg initial: Pair<String, Boolean>) {
 
     fun state(
         overrideSucceeds: Boolean = true,
-        command: () -> ProfileResult = { ProfileResult(emptyMap()) },
+        needsOem: Boolean = false,
+        command: (String) -> ProfileResult = { latest },
     ) = ProfileState(
         prefs = prefs,
         cancelRecoveryJob = { events += "cancel" },
-        scheduleRecoveryJob = { events += "schedule" },
+        scheduleRecoveryJob = {
+            events += "schedule"
+            schedules
+        },
+        needsOemOverride = { needsOem },
         setOemOverride = { enabled ->
             events += "oem=$enabled"
             overrideSucceeds
         },
-        runRoot = { action, deadlineMs ->
+        runRoot = { action, deadlineMs, _ ->
             assertEquals(DEADLINE_MS, deadlineMs)
             events += action
-            if (action == "status") latest else command()
+            if (action == "status") {
+                onStatus()
+                latest
+            } else command(action)
         },
     )
 }
 
 class ProfileStateAndHotReloadTest {
     @Test
-    fun failedRestoresKeepRequestsAndRecoveryJobAndReturnLatestFields() {
-        val failures = listOf(
-            "regular" to "users_exist",
-            "private" to "private_exists",
-            "private" to "timeout",
-            "private" to "root",
-            "private" to "verify",
-            "work" to "verify",
-        )
-        for ((key, error) in failures) {
+    fun failedRestoresPreserveRequestsAndRefreshOnlyAfterLocalFailures() {
+        for ((key, error) in listOf(
+            "regular" to "users_exist", "private" to "private_exists", "private" to "timeout",
+            "private" to "root", "private" to "verify", "work" to "verify",
+        )) {
             val fixture = ProfileFixture(key to true)
             val profiles = fixture.state { ProfileResult(emptyMap(), error) }
             val action = "${key}_restore"
-
-            assertEquals(error, fixture.latest.copy(error = error), profiles.execute(action, DEADLINE_MS))
-            assertEquals(error, mapOf(key to true), fixture.requested)
-            assertEquals(error, listOf(action, "status"), fixture.events)
+            val result = profiles.execute(action, DEADLINE_MS)
+            assertEquals(error, result.error)
+            assertEquals(mapOf(key to true), fixture.requested)
+            if (error in setOf("root", "timeout")) {
+                assertEquals(listOf(action), fixture.events)
+                assertTrue(result.shouldRetry)
+            } else {
+                assertEquals("true", result.fields["${key}_requested"])
+                assertEquals(listOf(action, "status"), fixture.events)
+            }
         }
     }
 
@@ -112,82 +128,236 @@ class ProfileStateAndHotReloadTest {
         }
         assertSame(failure, thrown)
         assertTrue(profiles.wantsPrivate())
-        profiles.scheduleRecovery()
+        assertTrue(profiles.scheduleRecovery())
         assertEquals(listOf("private_restore", "schedule"), fixture.events)
     }
 
     @Test
     fun resumeReappliesPrivateRequestAfterFailedRestore() {
         val fixture = ProfileFixture("private" to true)
-        var reply = ProfileResult(emptyMap(), "timeout")
-        val profiles = fixture.state { reply }
+        fixture.latest = fixture.latest.copy(fields = fixture.latest.fields + ("max" to "1"))
+        val profiles = fixture.state {
+            if (it == "private_restore") ProfileResult(emptyMap(), "timeout")
+            else fixture.latest.copy(fields = fixture.latest.fields + ("max" to "4"))
+        }
         profiles.execute("private_restore", DEADLINE_MS)
-
-        reply = ProfileResult(mapOf("max" to "2"))
-        assertEquals(reply, profiles.execute("resume", DEADLINE_MS))
-        assertEquals(
-            listOf("private_restore", "status", "status", "private_enable", "oem=true"),
-            fixture.events,
-        )
+        assertEquals("4", profiles.execute("resume", DEADLINE_MS).fields["max"])
+        assertEquals(listOf("private_restore", "status", "private_enable"), fixture.events)
     }
 
     @Test
-    fun successfulRestoreCancelsRecoveryWhenNoRequestsRemain() {
+    fun completedRestoreCancelsOnlyTheLastRequestEvenIfReportFails() {
         for (key in listOf("regular", "work", "private")) {
             val fixture = ProfileFixture(key to true)
-            val profiles = fixture.state()
             val action = "${key}_restore"
-            val expected = mutableListOf(action, "save", "cancel")
-            if (key == "private") expected += "oem=false"
-
-            assertEquals(ProfileResult(emptyMap()), profiles.execute(action, DEADLINE_MS))
+            val profiles = fixture.state {
+                RootCommand.parse(it, 1, listOf("operation_done=true", "ERROR=unreadable"))
+            }
+            val result = profiles.execute(action, DEADLINE_MS)
+            assertEquals(null, result.error)
+            assertEquals("unreadable", result.reportError)
             profiles.scheduleRecovery()
             assertEquals(mapOf(key to false), fixture.requested)
-            assertEquals(expected, fixture.events)
+            assertEquals(listOf(action, "save", "cancel"), fixture.events)
         }
-    }
-
-    @Test
-    fun restoringOneOfTwoRequestsKeepsRecoveryAvailable() {
         val fixture = ProfileFixture("private" to true, "regular" to true)
         val profiles = fixture.state()
         profiles.execute("private_restore", DEADLINE_MS)
         profiles.scheduleRecovery()
         assertEquals(mapOf("private" to false, "regular" to true), fixture.requested)
-        assertEquals(listOf("private_restore", "save", "oem=false", "schedule"), fixture.events)
+        assertEquals(listOf("private_restore", "save", "schedule"), fixture.events)
+    }
+
+    @Test
+    fun workRequestCanBeRemovedWithoutSnapshot() {
+        val fixture = ProfileFixture("work" to true)
+        val profiles = fixture.state()
+        val displayed = profiles.execute("status", DEADLINE_MS)
+        assertEquals("true", displayed.fields["work_requested"])
+        assertFalse("work_changed" in displayed.fields)
+        assertEquals("false", profiles.execute("work_restore", DEADLINE_MS).fields["work_requested"])
+        assertFalse(profiles.hasRequestedProfiles())
     }
 
     @Test
     fun enablePersistsOnlyAfterRootSucceeds() {
         for (key in listOf("regular", "work", "private")) {
-            val action = "${key}_enable"
             val fixture = ProfileFixture(key to false)
-            val failed = fixture.state { ProfileResult(mapOf("private_oem" to "false"), "root") }
-            assertEquals(fixture.latest.copy(error = "root"), failed.execute(action, DEADLINE_MS))
+            val action = "${key}_enable"
+            val failed = fixture.state { ProfileResult(emptyMap(), "root") }
+            assertEquals("root", failed.execute(action, DEADLINE_MS).error)
             assertEquals(mapOf(key to false), fixture.requested)
-            assertEquals(listOf(action, "status"), fixture.events)
-
+            assertEquals(listOf(action), fixture.events)
             fixture.events.clear()
-            val result = ProfileResult(mapOf("private_oem" to "true"))
-            val successful = fixture.state { result }
-            assertEquals(result, successful.execute(action, DEADLINE_MS))
+            val result = fixture.state().execute(action, DEADLINE_MS)
+            assertEquals(null, result.error)
             assertEquals(mapOf(key to true), fixture.requested)
             assertEquals(listOf(action, "save"), fixture.events)
         }
     }
 
     @Test
-    fun privateEnableSavesBeforeOverrideAndRefreshesOnlyWhenOverrideSucceeds() {
-        val result = ProfileResult(mapOf("private_oem" to "false"))
-        for (accepted in listOf(true, false)) {
-            val fixture = ProfileFixture("private" to false)
-            val profiles = fixture.state(overrideSucceeds = accepted) { result }
-            val expected = mutableListOf("private_enable", "save", "oem=true")
-            if (accepted) expected += "status"
+    fun oemChangesPersistBeforeSyncAndRefreshOnlyAfterSuccess() {
+        for (enable in listOf(true, false)) for (accepted in listOf(true, false)) {
+            val fixture = ProfileFixture("private" to !enable)
+            val action = if (enable) "private_enable" else "private_restore"
+            val profiles = fixture.state(overrideSucceeds = accepted, needsOem = true) {
+                fixture.latest.copy(fields = fixture.latest.fields + ("private_ready" to "false"))
+            }
+            val result = profiles.execute(action, DEADLINE_MS)
+            assertEquals(enable, profiles.wantsPrivate())
+            assertEquals(listOf(action, "save", "oem=$enable"), fixture.events.take(3))
+            if (accepted) {
+                assertEquals("status", fixture.events.last())
+                assertEquals("unknown", result.fields["private_ready"])
+                assertTrue(result.sectionErrors.isEmpty())
+            } else {
+                assertFalse("cancel" in fixture.events)
+                assertEquals("oem", result.sectionErrors["private"])
+                assertTrue(profiles.hasRequestedProfiles())
+                val recovered = fixture.state().execute("status", DEADLINE_MS)
+                assertTrue(recovered.sectionErrors.isEmpty())
+                assertEquals("status", fixture.events.last())
+                assertEquals(false, fixture.requested["oem_pending"])
+            }
+        }
+    }
 
-            assertEquals(if (accepted) fixture.latest else result, profiles.execute("private_enable", DEADLINE_MS))
-            assertTrue(profiles.wantsPrivate())
-            assertEquals(expected, fixture.events)
+    @Test
+    fun permanentFailureDoesNotStarveLaterProfilesOrForceJobRetry() {
+        for (error in listOf("admin", "owner")) {
+            val fixture = ProfileFixture("work" to true, "private" to true, "regular" to true)
+            fixture.latest = fixture.latest.copy(fields = fixture.latest.fields + mapOf(
+                "work" to "true", "private" to "true", "regular" to "true",
+            ))
+            val result = fixture.state {
+                if (it == "work_enable") ProfileResult(emptyMap(), error) else fixture.latest
+            }.readState(true, DEADLINE_MS)
+            assertEquals(listOf("status", "work_enable", "private_enable", "regular_enable"), fixture.events)
+            assertEquals(mapOf("work" to error), result.sectionErrors)
+            assertFalse(result.shouldRetry)
+        }
+    }
+
+    @Test
+    fun rootFailureOrCancellationStopsLaterCommands() {
+        for (error in listOf("root", "timeout", "cancelled")) {
+            val fixture = ProfileFixture("work" to true, "regular" to true)
+            val cancellation = CommandCancellation()
+            fixture.latest = fixture.latest.copy(fields = fixture.latest.fields + mapOf("work" to "true", "max" to "1"))
+            if (error == "cancelled") fixture.onStatus = cancellation::stop
+            val result = fixture.state { ProfileResult(emptyMap(), error) }.readState(true, DEADLINE_MS, cancellation)
+            assertEquals(error, result.error)
+            assertEquals(error != "cancelled", result.shouldRetry)
+            assertEquals(if (error == "cancelled") listOf("status") else listOf("status", "work_enable"), fixture.events)
+        }
+    }
+
+    @Test
+    fun invalidReportsDoNotReapplyAnything() {
+        for ((key, value) in listOf("max" to "", "max" to "0", "max" to "-1", "max" to "2147483648",
+            "private" to "?", "work" to "yes", "regular" to "0", "switch" to "", "switchable" to "unknown",
+            "private_ready" to "",
+        )) {
+            val fixture = ProfileFixture("regular" to true)
+            fixture.latest = ProfileResult(fixture.latest.fields + (key to value))
+            assertEquals("unreadable", fixture.state().readState(true, DEADLINE_MS).error)
+            assertEquals(listOf("status"), fixture.events)
+        }
+        val fields = ProfileFixture().latest.fields
+        for (key in fields.keys) assertFalse(RootCommand.validReport(fields - key))
+        for (ready in listOf("unknown", "true", "false")) {
+            assertTrue(RootCommand.validReport(fields + ("private_ready" to ready)))
+        }
+        val lines = fields.map { (key, value) -> "$key=$value" }
+        assertEquals("unreadable", RootCommand.parse("status", 0, lines).error)
+        assertEquals(null, RootCommand.parse("status", 0, lines + "report_done=true").error)
+    }
+
+    @Test
+    fun commitFailureDoesNotCancelAndFailedScheduleCanBeRetried() {
+        val fixture = ProfileFixture("work" to true)
+        fixture.commits = false
+        fixture.schedules = false
+        val profiles = fixture.state()
+        assertEquals("save", profiles.execute("work_restore", DEADLINE_MS).error)
+        assertFalse(profiles.scheduleRecovery())
+        assertFalse("cancel" in fixture.events)
+        fixture.schedules = true
+        assertTrue(profiles.scheduleRecovery())
+        fixture.commits = true
+        profiles.readState(true, DEADLINE_MS)
+        assertFalse(profiles.hasRequestedProfiles())
+        assertEquals(1, fixture.events.count { it == "cancel" })
+        assertFalse("work_enable" in fixture.events)
+    }
+
+    @Test
+    fun repeatedReloadDuringStabilityWindowDoesNotStartAnotherAttempt() {
+        val gate = HotReloadGate()
+        gate.addRequiredRetireAction { timer.shutdown() }
+        timer.schedule(60_000L) { error("置き換え前の予約です") }
+        repeat(4) {
+            assertFalse(timer.retireAfterStability(gate) { error("起動確認中です") })
+            assertFalse(gate.isRetired)
+        }
+        val healthy = CountDownLatch(1)
+        timer.schedule(0L) { healthy.countDown() }
+        assertTrue(healthy.await(5, TimeUnit.SECONDS))
+        assertTrue(timer.retireAfterStability(gate) {})
+        assertTrue(gate.isFullyRetired)
+    }
+
+    @Test
+    fun requiredRetirementWaitsForAnUninterruptibleWriteAndRetriesOnlyShutdown() {
+        val gate = HotReloadGate()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        timer.schedule(0L) {
+            entered.countDown()
+            while (release.count > 0) {
+                try {
+                    release.await()
+                } catch (_: InterruptedException) {
+                    // 書き込み中で割り込みを受け付けない状況を再現する。
+                }
+            }
+            finished.countDown()
+        }
+        gate.addRequiredRetireAction { timer.shutdown(10L) }
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            assertFalse(timer.retireAfterStability(gate) {})
+            assertFalse(gate.isFullyRetired)
+            assertFalse(timer.retireAfterStability(gate) { error("保存済みです") })
+        } finally {
+            release.countDown()
+        }
+        assertTrue(finished.await(5, TimeUnit.SECONDS))
+        assertTrue(timer.retireAfterStability(gate) { error("保存済みです") })
+        assertTrue(gate.isFullyRetired)
+    }
+
+    @Test
+    fun overrideReadsAreAsynchronousAndCoalesced() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val calls = AtomicInteger()
+        val cache = OverrideCache {
+            calls.incrementAndGet()
+            entered.countDown()
+            release.await(5, TimeUnit.SECONDS)
+            true
+        }
+        try {
+            assertFalse(cache.enabled(1L))
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            repeat(100) { assertFalse(cache.enabled(1L)) }
+            assertEquals(1, calls.get())
+        } finally {
+            release.countDown()
+            assertTrue(cache.shutdown())
         }
     }
 
@@ -286,7 +456,7 @@ class ProfileStateAndHotReloadTest {
     fun retirementStopsWorkerCancelsTaskAndPreventsRestart() {
         val gate = HotReloadGate()
         var shutdowns = 0
-        gate.addRetireAction {
+        gate.addRequiredRetireAction {
             shutdowns++
             timer.shutdown()
         }
@@ -320,7 +490,7 @@ class ProfileStateAndHotReloadTest {
     @Test
     fun runningHookAndFailedSaveLeaveTimerActiveUntilSuccessfulRetirement() {
         val gate = HotReloadGate()
-        gate.addRetireAction { timer.shutdown() }
+        gate.addRequiredRetireAction { timer.shutdown() }
         gate.track()
         timer.schedule(60_000L) {}
         val chain = stub<XposedInterface.Chain> { _, method, args ->

@@ -4,11 +4,10 @@ import android.content.res.Resources
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
-import android.util.TypedValue
+import dev.ryuya.xposedkit.AutoDeoptSession
 import dev.ryuya.xposedkit.CancelHandle
 import dev.ryuya.xposedkit.HookTransaction
 import dev.ryuya.xposedkit.HotReloadGate
-import dev.ryuya.xposedkit.InlineDeoptimizer
 import dev.ryuya.xposedkit.PendingOldHooks
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedInterface.ExceptionMode
@@ -19,20 +18,25 @@ import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /** オプションの OEM リソースのみを上書きする。その他の利用可否判定は UserManager 本体に委ねる。 */
 class ProfileHook : XposedModule() {
     @Volatile private var systemLoader: ClassLoader? = null
-    @Volatile private var enabled = false
-    @Volatile private var nextReadAt = 0L
 
     private val pendingOldHooks = PendingOldHooks { error -> Log.w(TAG, "Failed to unhook old handle", error) }
     private val hotReloadGate = HotReloadGate { error -> Log.w(TAG, "Failed to run retire action", error) }
     private val healthTimer = HealthCheckTimer()
 
+    private val overrides = OverrideCache {
+        ParcelFileDescriptor.AutoCloseInputStream(openRemoteFile(OVERRIDE_FILE)).use { it.read() == 1 }
+    }
+
     init {
-        hotReloadGate.addRetireAction { healthTimer.shutdown() }
+        hotReloadGate.track()
+        hotReloadGate.addRequiredRetireAction { healthTimer.shutdown() }
+        hotReloadGate.addRequiredRetireAction { overrides.shutdown() }
     }
 
     override fun onSystemServerStarting(param: SystemServerStartingParam) {
@@ -41,7 +45,7 @@ class ProfileHook : XposedModule() {
 
     override fun onHotReloading(param: HotReloadingParam): Boolean {
         val loader = systemLoader ?: return false
-        return hotReloadGate.tryRetire { param.setSavedInstanceState(loader) }
+        return healthTimer.retireAfterStability(hotReloadGate) { param.setSavedInstanceState(loader) }
     }
 
     override fun onHotReloaded(param: HotReloadedParam) {
@@ -54,86 +58,65 @@ class ProfileHook : XposedModule() {
         )
     }
 
-    private fun install(loader: ClassLoader): Boolean {
-        healthTimer.cancelPending()
-        systemLoader = loader
-        if (hotReloadGate.isRetired) return false
+    private fun install(loader: ClassLoader): Boolean =
+        hotReloadGate.runOrBypass({ false }) {
+            try {
+                installActive(loader)
+            } finally {
+                systemLoader = loader
+            }
+        }
+
+    private fun installActive(loader: ClassLoader): Boolean {
+        val resourceId = DexKitScanner.requiredOemResource()
+        if (resourceId == 0) return true
         val prefs = runCatching { getRemotePreferences(DexKitScanner.PREFS_GROUP) }.getOrNull()
-        val resetEpoch = runCatching { prefs?.getLong(CrashGuard.GUARD_RESET_EPOCH_KEY, 0L) ?: 0L }.getOrDefault(0L)
-        if (!CrashGuard.beginAttempt(resetEpoch = resetEpoch)) return false
-        val tx = HookTransaction { error -> Log.w(TAG, "HookTransaction rollback cleanup failed", error) }
+        val epoch = runCatching { prefs?.getLong(CrashGuard.GUARD_RESET_EPOCH_KEY, 0L) ?: 0L }.getOrDefault(0L)
+        val attempt = CrashGuard.beginAttempt(resetEpoch = epoch) ?: return false
+        val tx = HookTransaction { error -> Log.w(TAG, "フックの巻き戻しに失敗しました", error) }
         return try {
-            val resources = Resources.getSystem()
-            val resourceId = resources.getIdentifier(OEM_PRIVATE_BOOLEAN, "bool", "android")
-            if (resourceId == 0) {
-                CrashGuard.markHealthy(resetEpoch = resetEpoch)
-                return true
-            }
-            val stockValue = TypedValue()
-            resources.getValue(resourceId, stockValue, true)
-            if (stockValue.type != TypedValue.TYPE_INT_BOOLEAN || stockValue.data != 0) {
-                CrashGuard.markHealthy(resetEpoch = resetEpoch)
-                return true
-            }
             val eligibility = DexKitScanner.resolveEligibilityMethod(loader, prefs)
             val getBoolean = Resources::class.java.getDeclaredMethod("getBoolean", Int::class.javaPrimitiveType)
-            // system_server では DexKit をロードせず、リフレクションだけで両クラスの最適化を解除する。
-            InlineDeoptimizer.deoptimizeClasses(
-                this,
-                getBoolean.declaringClass,
-                eligibility.declaringClass,
-                onError = { member, error -> Log.w(TAG, "deoptimize failed: $member", error) },
+            val session = AutoDeoptSession(
+                this, loader, moduleVersion = BuildConfig.VERSION_CODE,
+                feature = DexKitScanner.FEATURE_PRIVATE_SPACE_OEM, logTag = TAG,
+                onError = { message, error -> Log.w(TAG, message, error) },
             )
-            hotReloadGate.track()
+            hotReloadGate.addRequiredRetireAction(session.asRetireHandle())
+            tx.addCleanup { session.awaitRetire() }
             tx.addHook(
                 hook(getBoolean).setId("private-space-oem-resource")
                     .setExceptionMode(ExceptionMode.PROTECTIVE)
                     .intercept { chain ->
-                        hotReloadGate.invoke(chain) {
-                            if (chain.getArg(0) == resourceId && overrideEnabled()) true else chain.proceed()
+                        if (hotReloadGate.isRetired || (chain.getArg(0) as Int) != resourceId) {
+                            chain.proceed()
+                        } else {
+                            hotReloadGate.invoke(chain) {
+                                if (overrides.enabled(SystemClock.elapsedRealtime())) true else chain.proceed()
+                            }
                         }
                     },
             )
-            // system_server の起動が安定してから正常動作を記録する。
+            // フレームワーク全体の最適化は維持し、対象と判定元だけを同じ試行済み集合で処理する。
+            session.record(getBoolean)
+            session.deoptimizeSync(listOf(getBoolean, eligibility))
+            overrides.enabled(SystemClock.elapsedRealtime())
             tx.addCleanup(
                 healthTimer.schedule(TimeUnit.SECONDS.toMillis(HEALTHY_DELAY_SECONDS)) {
-                    CrashGuard.markHealthy(resetEpoch = resetEpoch)
-                    Log.i(TAG, "CrashGuard marked healthy after ${HEALTHY_DELAY_SECONDS}s stability window")
+                    if (CrashGuard.markHealthy(attempt)) {
+                        Log.i(TAG, "正常起動を記録しました")
+                    } else {
+                        Log.w(TAG, "正常起動を記録できませんでした")
+                    }
                 },
             )
-            if (hotReloadGate.isRetired) {
-                tx.rollback()
-                return false
-            }
             tx.commit()
-            runCatching {
-                Log.i(
-                    TAG,
-                    "Framework resource override ready for $OEM_PRIVATE_BOOLEAN via ${eligibility.name} " +
-                        "(healthy check in ${HEALTHY_DELAY_SECONDS}s)",
-                )
-            }
             true
         } catch (error: Throwable) {
             tx.rollback()
-            Log.w(TAG, "Could not register the framework resource override", error)
+            Log.w(TAG, "端末固有の設定用フックを登録できません", error)
             false
         }
-    }
-
-    private fun overrideEnabled(): Boolean {
-        val now = SystemClock.elapsedRealtime()
-        if (nextReadAt == 0L || now >= nextReadAt) {
-            synchronized(this) {
-                if (nextReadAt == 0L || now >= nextReadAt) {
-                    enabled = runCatching {
-                        ParcelFileDescriptor.AutoCloseInputStream(openRemoteFile(OVERRIDE_FILE)).use { it.read() == 1 }
-                    }.getOrDefault(false)
-                    nextReadAt = now + 500
-                }
-            }
-        }
-        return enabled
     }
 
     companion object {
@@ -165,7 +148,7 @@ class ProfileHook : XposedModule() {
 }
 
 /** 現在の世代で最後に予約されたヘルスチェックだけを実行する。 */
-internal class HealthCheckTimer {
+internal class HealthCheckTimer(private val name: String = "ProfileTools-Health") {
     private val lock = Any()
     private val sessionCounter = AtomicLong(0L)
     private var retired = false
@@ -194,9 +177,12 @@ internal class HealthCheckTimer {
         val sessionId = sessionCounter.incrementAndGet()
         pendingTask?.cancel(false)
         val exec = executor ?: createExecutor().also { executor = it }
-        val future = exec.schedule({
-            val active = synchronized(lock) { sessionCounter.get() == sessionId && !retired }
-            if (active) action()
+        val future = exec.schedule(checkTask@{
+            synchronized(lock) {
+                if (sessionCounter.get() != sessionId || retired) return@checkTask
+                pendingTask = null
+            }
+            action()
         }, delayMs, TimeUnit.MILLISECONDS)
         pendingTask = future
         CancelHandle {
@@ -209,21 +195,62 @@ internal class HealthCheckTimer {
         }
     }
 
-    fun shutdown() {
-        synchronized(lock) {
-            if (retired) return
+    fun retireAfterStability(gate: HotReloadGate, save: () -> Unit): Boolean {
+        // 同一プロセス内の起動確認中は世代交代を延期し、短時間の再読込をクラッシュに数えない。
+        if (synchronized(lock) { pendingTask != null }) return false
+        // 書き込み開始後は必須解除処理で実際の終了を待つ。
+        return gate.tryRetire(save)
+    }
+
+    fun shutdown(timeoutMs: Long = 1_000L): Boolean {
+        val worker = synchronized(lock) {
             retired = true
             cancelPending()
-            executor?.shutdownNow()
-            executor = null
+            executor ?: return true
+        }
+        // 終了確認までは参照を保持し、時間切れなら次の必須解除で同じワーカーを待つ。
+        worker.shutdownNow()
+        return try {
+            worker.awaitTermination(timeoutMs, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
         }
     }
 
     private fun createExecutor() = ScheduledThreadPoolExecutor(1) { runnable ->
-        Thread(runnable, "ProfileTools-Health").apply { isDaemon = true }
+        Thread(runnable, name).apply { isDaemon = true }
     }.apply {
         setKeepAliveTime(5L, TimeUnit.SECONDS)
         allowCoreThreadTimeOut(true)
         removeOnCancelPolicy = true
     }
+}
+
+/** 参照側は直近の値を使い、再取得は期限ごとに一件だけ別スレッドで行う。 */
+internal class OverrideCache(private val read: () -> Boolean) {
+    private val worker = HealthCheckTimer("ProfileTools-OEM")
+    private val queued = AtomicBoolean()
+    @Volatile private var nextReadAt = 0L
+    @Volatile private var value = false
+
+    fun enabled(now: Long): Boolean {
+        if (now >= nextReadAt && queued.compareAndSet(false, true)) {
+            if (now < nextReadAt) {
+                queued.set(false)
+            } else {
+                worker.schedule(0L) {
+                    try {
+                        value = runCatching(read).getOrDefault(false)
+                        nextReadAt = now + 500L
+                    } finally {
+                        queued.set(false)
+                    }
+                }
+            }
+        }
+        return value
+    }
+
+    fun shutdown(timeoutMs: Long = 1_000L) = worker.shutdown(timeoutMs)
 }

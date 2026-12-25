@@ -43,4 +43,14 @@
     <string name="guard_reset_confirm">Reset</string>
     <string name="guard_reset_done">Crash protection reset. It will take effect on the next system_server start or hot reload.</string>
     <string name="guard_reset_unavailable">Could not connect to Vector. Check that the module is enabled.</string>
+    <string name="private_unknown">Creation restriction lifted. Availability could not be checked.</string>
+    <string name="error_unreadable">Could not verify the device settings.</string>
+    <string name="error_report">Settings changed. Could not refresh the status.</string>
+    <string name="error_partial">Check the affected items below.</string>
+    <string name="error_save">Could not save the automatic recovery settings.</string>
+    <string name="error_oem">Could not sync the firmware override. Check Vector and refresh.</string>
+    <string name="error_schedule">Could not schedule automatic recovery. Open the app again to retry.</string>
+    <string name="guard_status_missing">No crash protection record yet</string>
+    <string name="guard_status_unreadable">Could not read the crash protection record</string>
+    <string name="guard_status_invalid">Invalid crash protection record</string>
 </resources>

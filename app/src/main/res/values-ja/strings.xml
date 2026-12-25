@@ -43,4 +43,14 @@
     <string name="guard_reset_confirm">解除</string>
     <string name="guard_reset_done">クラッシュ保護を解除しました。次回の再起動またはホットリロード時に反映されます。</string>
     <string name="guard_reset_unavailable">Vector に接続できませんでした。モジュールが有効か確認してください。</string>
+    <string name="private_unknown">作成制限なし。利用可否は取得できません。</string>
+    <string name="error_unreadable">端末の設定を確認できませんでした。</string>
+    <string name="error_report">設定を変更しましたが、最新の状態を取得できませんでした。</string>
+    <string name="error_partial">一部の項目に問題があります。各項目を確認してください。</string>
+    <string name="error_save">自動再適用の設定を保存できませんでした。</string>
+    <string name="error_oem">メーカー設定を同期できませんでした。Vector の接続後に状態を確認してください。</string>
+    <string name="error_schedule">自動復旧を登録できませんでした。次回起動時に再確認します。</string>
+    <string name="guard_status_missing">クラッシュ保護の記録はまだありません</string>
+    <string name="guard_status_unreadable">クラッシュ保護の記録を読み取れません</string>
+    <string name="guard_status_invalid">クラッシュ保護の記録が破損しています</string>
 </resources>

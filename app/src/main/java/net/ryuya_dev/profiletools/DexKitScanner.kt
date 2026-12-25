@@ -1,7 +1,9 @@
 package net.ryuya_dev.profiletools
 
 import android.content.SharedPreferences
+import android.content.res.Resources
 import android.os.Build
+import android.util.TypedValue
 import android.util.Log
 import io.github.libxposed.service.XposedService
 import java.io.File
@@ -64,6 +66,16 @@ internal object DexKitScanner {
         return buildSignature(jar.length(), jar.lastModified(), fingerprint, moduleVersion, schemaVersion)
     }
 
+    /** 標準値が偽の対象リソースがあるときだけ解析とフックを行う。 */
+    fun requiredOemResource(): Int = runCatching {
+        val resources = Resources.getSystem()
+        val id = resources.getIdentifier(OEM_PRIVATE_BOOLEAN, "bool", "android")
+        if (id == 0) return 0
+        val value = TypedValue()
+        resources.getValue(id, value, true)
+        if (value.type == TypedValue.TYPE_INT_BOOLEAN && value.data == 0) id else 0
+    }.getOrDefault(0)
+
     @Synchronized
     private fun ensureNativeLoaded() {
         if (nativeLoaded) return
@@ -75,7 +87,8 @@ internal object DexKitScanner {
      * モジュールアプリプロセス側で services.jar を DexKit 解析し、
      * 結果を RemotePreferences へ同期 commit() で永続保存する。
      */
-    fun syncSystemServerFeatures(service: XposedService) {
+    fun syncSystemServerFeatures(service: XposedService, isCurrent: () -> Boolean) {
+        if (!isCurrent() || requiredOemResource() == 0) return
         val jar = File(SERVICES_JAR).takeIf { it.isFile && it.canRead() } ?: return
         val signature = buildSignature(
             jarLength = jar.length(),
@@ -101,6 +114,7 @@ internal object DexKitScanner {
             runCatching { Log.w(TAG, "DEXKIT_SCAN_FAILED feature=$FEATURE_PRIVATE_SPACE_OEM", error) }
         }.getOrNull() ?: return
 
+        if (!isCurrent()) return
         val committed = saveSpecToPrefs(prefs, signature, resolved)
         if (!committed) {
             runCatching { Log.w(TAG, "DEXKIT_CACHE_COMMIT_FAILED feature=$FEATURE_PRIVATE_SPACE_OEM") }

@@ -3,7 +3,6 @@ package net.ryuya_dev.profiletools
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
-import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
 import android.view.Gravity
@@ -22,6 +21,7 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textview.MaterialTextView
+import java.lang.ref.WeakReference
 
 class MainActivity : AppCompatActivity() {
     private data class Section(
@@ -147,27 +147,28 @@ class MainActivity : AppCompatActivity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setPadding(0, dp(6), 0, dp(4))
         }
-        button(body, R.string.guard_reset_button) { confirmResetCrashGuard(parent) }
+        button(body, R.string.guard_reset_button) { confirmResetCrashGuard() }
     }
 
-    private fun confirmResetCrashGuard(anchor: View) {
+    private fun confirmResetCrashGuard() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.guard_reset_dialog_title)
             .setMessage(R.string.guard_reset_dialog_message)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.guard_reset_confirm) { _, _ ->
                 val app = application as ProfileToolsApp
+                val owner = WeakReference(this)
                 ProfileState.commands.execute {
                     val ok = app.resetCrashGuard()
                     val latestEpoch = app.lastKnownResetEpoch
-                    runOnUiThread {
-                        if (isDestroyed || isFinishing) return@runOnUiThread
-                        if (ok) {
-                            remoteResetEpoch = latestEpoch
-                            render()
+                    app.mainExecutor.execute {
+                        val activity = owner.get()
+                        if (activity != null && !activity.isDestroyed && !activity.isFinishing) {
+                            activity.remoteResetEpoch = latestEpoch
+                            activity.render()
+                            val message = if (ok) R.string.guard_reset_done else R.string.guard_reset_unavailable
+                            Snackbar.make(activity.feedback, message, Snackbar.LENGTH_LONG).show()
                         }
-                        val msg = if (ok) R.string.guard_reset_done else R.string.guard_reset_unavailable
-                        Snackbar.make(anchor, msg, Snackbar.LENGTH_LONG).show()
                     }
                 }
             }
@@ -205,58 +206,54 @@ class MainActivity : AppCompatActivity() {
         }
 
     private fun runAction(action: String) {
-        if (!primaryUser) return
-        val section = sections.find { action.startsWith("${it.key}_") }
-        if (section == null) {
-            if (refreshing) return
+        if (!primaryUser || refreshing) return
+        val key = sections.find { action.startsWith("${it.key}_") }?.key
+        if (key == null) {
+            if (pendingSections.isNotEmpty()) return
             refreshing = true
             feedback.setText(R.string.working)
         } else {
-            if (!pendingSections.add(section.key)) return
-            sectionErrors.remove(section.key)
+            if (state.isEmpty() || !pendingSections.add(key)) return
+            sectionErrors.remove(key)
         }
         render()
-
-        val app = application as ProfileToolsApp
-        val profiles = app.profiles
-        ProfileState.commands.execute {
-            val result = runCatching {
-                profiles.execute(action, SystemClock.elapsedRealtime() + 30_000L)
-            }.getOrElse { ProfileState.Result(emptyMap(), "command") }
-            val latestEpoch = app.readGuardResetEpoch()
-            if (result.error in listOf("timeout", "root", "command")) profiles.scheduleRecovery()
-            runOnUiThread {
-                if (isDestroyed || isFinishing) return@runOnUiThread
-                remoteResetEpoch = latestEpoch
-                // A failed shell without a report must not erase the other cards.
-                if (result.fields.keys.containsAll(listOf("work", "private", "regular"))) {
-                    state = result.fields
-                }
-                if (section == null) {
-                    refreshing = false
-                    if (result.error == null) {
-                        feedback.setText(R.string.checked)
-                        sectionErrors.clear()
-                    } else {
-                        feedback.setText(errorMessage(result.error))
-                    }
-                } else {
-                    pendingSections.remove(section.key)
-                    result.error?.let { sectionErrors[section.key] = it }
-                }
-                render()
-            }
+        val owner = WeakReference(this)
+        (application as ProfileToolsApp).request(action) { result, epoch ->
+            val activity = owner.get() ?: return@request
+            if (!activity.isDestroyed && !activity.isFinishing) activity.receive(key, result, epoch)
         }
     }
 
+    private fun receive(key: String?, result: ProfileState.Result, epoch: Long) {
+        remoteResetEpoch = epoch
+        if (key == null) {
+            refreshing = false
+            sectionErrors.clear()
+        } else {
+            pendingSections.remove(key)
+            result.error?.let { sectionErrors[key] = it }
+        }
+        sectionErrors.putAll(result.sectionErrors)
+        state = result.fields
+        feedback.setText(when {
+            result.scheduleFailed -> R.string.error_schedule
+            result.error != null -> errorMessage(result.error)
+            result.reportError != null -> R.string.error_report
+            result.sectionErrors.isNotEmpty() -> R.string.error_partial
+            else -> R.string.checked
+        })
+        render()
+    }
+
     private fun render() {
-        refresh.isEnabled = primaryUser && !refreshing
+        refresh.isEnabled = primaryUser && !refreshing && pendingSections.isEmpty()
         sections.forEach { section ->
             val value = state[section.key]
             val ready = when (section.key) {
-                "private" -> state["private_ready"] == "true"
-                "regular" -> (state["max"]?.toIntOrNull() ?: 0) >= 2 &&
-                    state["switch"] == "1" && state["switchable"] == "true"
+                "private" -> state["private_ready"]?.toBooleanStrictOrNull()
+                "regular" -> state["max"]?.toIntOrNull()?.let {
+                    it >= 2 && state["switch"] == "1" && state["switchable"] == "true"
+                }
                 else -> true
             }
             val pending = section.key in pendingSections
@@ -264,15 +261,19 @@ class MainActivity : AppCompatActivity() {
             section.status.setText(when {
                 pending -> R.string.working
                 error != null -> errorMessage(error)
-                section.key == "private" && value == "false" && !ready && state["private_oem"] == "false" -> R.string.private_oem_disabled
                 value == "true" -> R.string.restricted
-                value == "false" && ready -> R.string.unrestricted
-                value == "false" -> R.string.additional_limits
-                else -> R.string.unknown
+                value == null -> R.string.unknown
+                ready == null -> R.string.private_unknown
+                ready -> R.string.unrestricted
+                section.key == "private" && state["private_oem"] == "false" -> R.string.private_oem_disabled
+                else -> R.string.additional_limits
             })
-            section.enable.isEnabled = primaryUser && !pending && (value != "false" || !ready)
-            section.restore.visibility = if (state["${section.key}_changed"] == "true") View.VISIBLE else View.GONE
-            section.restore.isEnabled = primaryUser && !pending
+            val operable = primaryUser && !refreshing && !pending && value != null
+            section.enable.isEnabled = operable && (value == "true" || ready != true)
+            val canRestore = state["${section.key}_changed"] == "true" ||
+                (section.key == "work" && state["work_requested"] == "true")
+            section.restore.visibility = if (canRestore) View.VISIBLE else View.GONE
+            section.restore.isEnabled = operable && canRestore
         }
         renderCrashGuardStatus()
     }
@@ -292,6 +293,12 @@ class MainActivity : AppCompatActivity() {
                     MaterialR.attr.colorOnSurface
             CrashGuard.UiStatus.HEALTHY ->
                 getString(R.string.guard_status_healthy) to androidx.appcompat.R.attr.colorPrimary
+            CrashGuard.UiStatus.MISSING ->
+                getString(R.string.guard_status_missing) to MaterialR.attr.colorOnSurfaceVariant
+            CrashGuard.UiStatus.UNREADABLE ->
+                getString(R.string.guard_status_unreadable) to androidx.appcompat.R.attr.colorError
+            CrashGuard.UiStatus.INVALID ->
+                getString(R.string.guard_status_invalid) to androidx.appcompat.R.attr.colorError
             CrashGuard.UiStatus.UNKNOWN ->
                 getString(R.string.guard_status_unknown) to MaterialR.attr.colorOnSurfaceVariant
         }
@@ -300,6 +307,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun errorMessage(code: String?) = when (code) {
+        "unreadable" -> R.string.error_unreadable
+        "save" -> R.string.error_save
+        "oem" -> R.string.error_oem
         "root" -> R.string.error_root
         "timeout" -> R.string.error_timeout
         "command" -> R.string.error_root_or_command

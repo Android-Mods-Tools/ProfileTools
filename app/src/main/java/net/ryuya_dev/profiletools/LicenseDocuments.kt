@@ -22,8 +22,30 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.divider.MaterialDivider
 import com.google.android.material.textview.MaterialTextView
 import java.io.IOException
+import java.lang.ref.WeakReference
+import java.util.concurrent.Executors
 
 internal object LicenseDocuments {
+    data class Text(val original: String, val formatted: String)
+
+    private val reader = Executors.newSingleThreadExecutor()
+    private val cache = mutableMapOf<String, Text>()
+
+    fun load(context: Context, asset: String, deliver: (Text?) -> Unit) {
+        val app = context.applicationContext
+        reader.execute {
+            val text = try {
+                cache.getOrPut(asset) {
+                    val original = app.assets.open(asset).bufferedReader().use { it.readText() }
+                    Text(original, original.lineSequence().joinToString("\n") { it.trimStart() })
+                }
+            } catch (_: IOException) {
+                null
+            }
+            app.mainExecutor.execute { deliver(text) }
+        }
+    }
+
     fun button(context: Context): MaterialButton =
         MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
             setText(R.string.license_documents_title)
@@ -43,6 +65,7 @@ class LicenseDocumentsActivity : AppCompatActivity() {
     private lateinit var body: LinearLayout
     private lateinit var scroll: ScrollView
     private var selected = -1
+    private var generation = 0L
     private var catalogOffset = 0
 
     override fun onCreate(state: Bundle?) {
@@ -52,6 +75,9 @@ class LicenseDocumentsActivity : AppCompatActivity() {
             Document("AndroidX", "Apache-2.0", "ui-licenses/apache.txt"),
             Document("Material Components", "Apache-2.0", "ui-licenses/apache.txt"),
             Document("libxposed Service", "Apache-2.0", "ui-licenses/apache.txt"),
+            Document("xposed-runtime-kit 0.2.2", "MIT", "ui-licenses/project.txt"),
+            Document("DexKit 2.3.1", "LGPL-3.0", "ui-licenses/lgpl-3.0.txt"),
+            Document("DexKit 2.3.1", "Apache-2.0", "ui-licenses/apache.txt"),
         )
         selected = state?.getInt("selected", -1)?.takeIf { it in documents.indices } ?: -1
         catalogOffset = state?.getInt("catalogOffset") ?: 0
@@ -116,6 +142,7 @@ class LicenseDocumentsActivity : AppCompatActivity() {
     }
 
     private fun render(scrollOffset: Int = 0) {
+        val request = ++generation
         detailBack.isEnabled = selected >= 0
         body.removeAllViews()
         toolbar.menu.clear()
@@ -124,7 +151,17 @@ class LicenseDocumentsActivity : AppCompatActivity() {
             section(R.string.license_app_section, documents.withIndex().filter { it.value.project })
             section(R.string.license_libraries_section, documents.withIndex().filterNot { it.value.project })
         } else {
-            showDocument(documents[selected])
+            val document = documents[selected]
+            toolbar.title = document.title
+            val owner = WeakReference(this)
+            LicenseDocuments.load(this, document.asset) { text ->
+                val activity = owner.get() ?: return@load
+                if (!activity.isDestroyed && !activity.isFinishing && activity.generation == request) {
+                    activity.showDocument(document, text)
+                    activity.scroll.post { activity.scroll.scrollTo(0, scrollOffset) }
+                }
+            }
+            return
         }
         scroll.post { scroll.scrollTo(0, scrollOffset) }
     }
@@ -175,11 +212,8 @@ class LicenseDocumentsActivity : AppCompatActivity() {
         }
     }
 
-    private fun showDocument(document: Document) {
-        toolbar.title = document.title
-        val original = try {
-            assets.open(document.asset).bufferedReader().use { it.readText() }
-        } catch (_: IOException) {
+    private fun showDocument(document: Document, text: LicenseDocuments.Text?) {
+        if (text == null) {
             body.addView(label(getString(R.string.license_cannot_read), com.google.android.material.R.style.TextAppearance_Material3_BodyLarge))
             return
         }
@@ -187,12 +221,11 @@ class LicenseDocumentsActivity : AppCompatActivity() {
             setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM)
             setOnMenuItemClickListener {
                 getSystemService(ClipboardManager::class.java)
-                    ?.setPrimaryClip(ClipData.newPlainText(document.title, original))
+                    ?.setPrimaryClip(ClipData.newPlainText(document.title, text.original))
                 true
             }
         }
-        val readingText = original.lineSequence().joinToString("\n") { it.trimStart() }
-        body.addView(label(readingText, com.google.android.material.R.style.TextAppearance_Material3_BodyLarge).apply {
+        body.addView(label(text.formatted, com.google.android.material.R.style.TextAppearance_Material3_BodyLarge).apply {
             setTextIsSelectable(true)
             setPadding(0, dp(8), 0, 0)
         })
