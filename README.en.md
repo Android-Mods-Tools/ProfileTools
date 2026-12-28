@@ -1,6 +1,6 @@
 # Profile Tools
 
-[日本語](README.md) · English
+[日本語](README.md) · English · [한국어](docs/README.ko.md) · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md) · [Русский](docs/README.ru.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Bahasa Indonesia](docs/README.id.md) · [Türkçe](docs/README.tr.md) · [Español](docs/README.es.md)
 
 On devices where Dhizuku is the Device Owner for the primary user, Profile Tools can lift restrictions on creating work profiles (Island or Shelter), Private Space, and additional users.
 
@@ -26,10 +26,18 @@ Repeated startup failures in `system_server` automatically pause the hook. The *
 
 While connected to Vector, tap **Reset crash protection** to clear the block without root access. The hook resumes on the next `system_server` start or hot reload. Updating the module or OS build also clears the block automatically.
 
+## Supported languages
+
+The app supports 10 languages:
+
+- English / 日本語 / 한국어 / 简体中文 / 繁體中文 / Русский / Português (Brasil) / Bahasa Indonesia / Türkçe / Español
+
+It supports Android 13+ per-app language settings (`locales_config.xml`), allowing you to choose the display language per app in Android Settings.
+
 ## Build and license
 
-The source version is 0.2.15 (`minSdk` 35, `targetSdk` 36, `compileSdk` 37.2). With JDK 21, Android SDK 37.2, and Build Tools 37.0.0, run `./gradlew :app:assembleDebug :app:lintDebug`. See the [release instructions](docs/releasing.md) to build a signed APK.
+Build configuration: `minSdk` 35, `targetSdk` 36, `compileSdk` 37.2. With JDK 21, Android SDK 37.2, and Build Tools 37.0.0, run `./gradlew :app:assembleDebug :app:lintDebug`. See the [release instructions](docs/releasing.md) to build a signed APK.
 
-The release APK supports only `arm64-v8a` and includes only Japanese and English locales. R8 code shrinking, resource shrinking, and the removal of unnecessary metadata reduce the APK size. JNI libraries are stored uncompressed so they can load directly from the APK.
+The release APK supports only `arm64-v8a` and includes only the 10 supported locales. R8 code shrinking, resource shrinking, and the removal of unnecessary metadata reduce the APK size. JNI libraries are stored uncompressed so they can load directly from the APK.
 
 Profile Tools is licensed under the [MIT License](LICENSE). The app uses Material 3 and automatically applies Dynamic Color on supported devices. Tap **Open-source licenses** to view the app and library licenses in full screen and copy the license text.

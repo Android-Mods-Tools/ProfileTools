@@ -1,6 +1,6 @@
 # Profile Tools
 
-日本語 · [English](README.en.md)
+日本語 · [English](README.en.md) · [한국어](docs/README.ko.md) · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md) · [Русский](docs/README.ru.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Bahasa Indonesia](docs/README.id.md) · [Türkçe](docs/README.tr.md) · [Español](docs/README.es.md)
 
 Profile Tools は、メインユーザーの Device Owner が Dhizuku の端末で、仕事用プロファイル（Island・Shelter）、プライベートスペース、追加ユーザーの作成を許可します。
 
@@ -26,10 +26,18 @@ Android 15（API 35）以降の `arm64-v8a` 端末と Root 権限が必要です
 
 Vector に接続中に「クラッシュ保護を解除」を押すと、次回の `system_server` 起動またはホットリロードでフックが再開します。この操作に Root 権限は不要です。モジュールまたは OS ビルドの更新時にもブロックは自動で解除されます。
 
+## 対応言語
+
+次の 10 言語に対応しています。
+
+- English / 日本語 / 한국어 / 简体中文 / 繁體中文 / Русский / Português (Brasil) / Bahasa Indonesia / Türkçe / Español
+
+Android 13 以降の OS「アプリの言語」設定（`locales_config.xml`）に対応しており、端末のシステム設定からアプリ単位で表示言語を変更できます。
+
 ## ビルド・ライセンス
 
-ソースのバージョンは 0.2.15 です（`minSdk` 35、`targetSdk` 36、`compileSdk` 37.2）。JDK 21、Android SDK 37.2、Build Tools 37.0.0 で `./gradlew :app:assembleDebug :app:lintDebug` を実行します。署名済み APK の作成方法は[リリース手順](docs/releasing.md)を参照してください。
+ビルド設定は `minSdk` 35、`targetSdk` 36、`compileSdk` 37.2 です。JDK 21、Android SDK 37.2、Build Tools 37.0.0 で `./gradlew :app:assembleDebug :app:lintDebug` を実行します。署名済み APK の作成方法は[リリース手順](docs/releasing.md)を参照してください。
 
-配布 APK は `arm64-v8a` 専用で、ロケールは日本語と英語のみです。R8 によるコード縮小とリソース縮小を有効にし、不要なメタデータを除外して軽量化しています。JNI ライブラリは APK から直接読み込めるように非圧縮で格納します。
+配布 APK は `arm64-v8a` 専用で、収録ロケールは対応する 10 言語のみです。R8 によるコード縮小とリソース縮小を有効にし、不要なメタデータを除外して軽量化しています。JNI ライブラリは APK から直接読み込めるように非圧縮で格納します。
 
 本プロジェクトは [MIT License](LICENSE) で公開しています。アプリは Material 3 を採用し、対応端末では Dynamic Color を自動適用します。「オープンソースライセンス」からアプリとライブラリのライセンスを全画面で表示し、本文をコピーできます。
