@@ -41,3 +41,9 @@ Derleme yapılandırması: `minSdk` 35, `targetSdk` 36, `compileSdk` 37.2. JDK 2
 Sürüm APK’sı yalnızca `arm64-v8a` mimarisini destekler ve yalnızca desteklenen 10 dili içerir. R8 kod ve kaynak küçültme ile gereksiz üst verilerin kaldırılması sayesinde APK boyutu küçültülmüştür. JNI kitaplıkları, doğrudan APK’dan yüklenebilmeleri için sıkıştırılmadan saklanır.
 
 Profile Tools, [MIT License](../LICENSE) altında lisanslanmıştır. Uygulama Material 3 kullanır ve desteklenen cihazlarda Dynamic Color’ı otomatik olarak uygular. **Açık kaynak lisansları** bölümüne dokunarak uygulama ve kitaplık lisanslarını tam ekranda görüntüleyebilir ve lisans metnini kopyalayabilirsiniz.
+
+## Geliştirmeye destek olun
+
+Bu projeyi yararlı bulduysanız çalışmalarıma [GitHub Sponsors](https://github.com/sponsors/ryuya0124) üzerinden destek olabilirsiniz.
+
+[![Geliştirmeye destek olun](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

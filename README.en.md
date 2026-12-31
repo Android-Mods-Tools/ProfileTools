@@ -41,3 +41,9 @@ Build configuration: `minSdk` 35, `targetSdk` 36, `compileSdk` 37.2. With JDK 21
 The release APK supports only `arm64-v8a` and includes only the 10 supported locales. R8 code shrinking, resource shrinking, and the removal of unnecessary metadata reduce the APK size. JNI libraries are stored uncompressed so they can load directly from the APK.
 
 Profile Tools is licensed under the [MIT License](LICENSE). The app uses Material 3 and automatically applies Dynamic Color on supported devices. Tap **Open-source licenses** to view the app and library licenses in full screen and copy the license text.
+
+## Support development
+
+If this project helps you, consider supporting my work on [GitHub Sponsors](https://github.com/sponsors/ryuya0124).
+
+[![Support development](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

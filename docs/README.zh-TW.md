@@ -41,3 +41,9 @@
 發行版 APK 僅支援 `arm64-v8a` 架構，且僅收錄支援的 10 種語系。透過啟用 R8 程式碼縮減、資源縮減並移除非必要中繼資料來縮小 APK 體積；JNI 函式庫則以未壓縮方式封裝，以便直接從 APK 載入。
 
 本專案採 [MIT License](../LICENSE) 授權。應用程式採用 Material 3 設計，於支援的裝置上會自動套用 Dynamic Color。點按**開放原始碼授權條款**可全螢幕檢視應用程式與函式庫的授權條款並複製內文。
+
+## 支持開發
+
+如果這個專案對你有幫助，歡迎透過 [GitHub Sponsors](https://github.com/sponsors/ryuya0124) 支持我的開發工作。
+
+[![支持開發](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

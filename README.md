@@ -41,3 +41,9 @@ Android 13 以降の OS「アプリの言語」設定（`locales_config.xml`）�
 配布 APK は `arm64-v8a` 専用で、収録ロケールは対応する 10 言語のみです。R8 によるコード縮小とリソース縮小を有効にし、不要なメタデータを除外して軽量化しています。JNI ライブラリは APK から直接読み込めるように非圧縮で格納します。
 
 本プロジェクトは [MIT License](LICENSE) で公開しています。アプリは Material 3 を採用し、対応端末では Dynamic Color を自動適用します。「オープンソースライセンス」からアプリとライブラリのライセンスを全画面で表示し、本文をコピーできます。
+
+## 開発を応援する
+
+このプロジェクトが役に立ったら、[GitHub Sponsors](https://github.com/sponsors/ryuya0124) で開発を応援していただけるとうれしいです。
+
+[![開発を応援する](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

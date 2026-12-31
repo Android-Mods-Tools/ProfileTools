@@ -41,3 +41,9 @@ Android 13 이상의 앱별 언어 설정(`locales_config.xml`)을 지원하므�
 배포용 APK는 `arm64-v8a` 전용이며 지원하는 10개 로케일만 포함합니다. R8 코드 축소, 리소스 축소 및 불필요한 메타데이터 제거를 통해 APK 크기를 최소화했으며, JNI 라이브러리는 APK에서 직접 로드할 수 있도록 비압축 상태로 저장됩니다.
 
 이 프로젝트는 [MIT License](../LICENSE)에 따라 배포됩니다. 앱은 Material 3를 채택했으며 지원 기기에서는 Dynamic Color가 자동으로 적용됩니다. **오픈소스 라이선스**에서 앱과 라이브러리의 라이선스를 전체 화면으로 확인하고 본문을 복사할 수 있습니다.
+
+## 개발 후원하기
+
+이 프로젝트가 도움이 되었다면 [GitHub Sponsors](https://github.com/sponsors/ryuya0124)를 통해 개발을 후원해 주세요.
+
+[![개발 후원하기](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

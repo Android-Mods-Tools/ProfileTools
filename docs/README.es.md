@@ -41,3 +41,9 @@ Configuración de compilación: `minSdk` 35, `targetSdk` 36, `compileSdk` 37.2. 
 El APK de lanzamiento solo admite `arm64-v8a` e incluye únicamente los 10 idiomas compatibles. La reducción de código y recursos con R8, junto con la eliminación de metadatos innecesarios, reduce el tamaño del APK. Las bibliotecas JNI se almacenan sin compresión para cargarse directamente desde el APK.
 
 Profile Tools se distribuye bajo la [MIT License](../LICENSE). La aplicación utiliza Material 3 y aplica Dynamic Color automáticamente en dispositivos compatibles. Toca **Licencias de código abierto** para ver las licencias de la aplicación y de las bibliotecas a pantalla completa y copiar su texto.
+
+## Apoya el desarrollo
+
+Si este proyecto te resulta útil, puedes apoyar mi trabajo a través de [GitHub Sponsors](https://github.com/sponsors/ryuya0124).
+
+[![Apoya el desarrollo](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

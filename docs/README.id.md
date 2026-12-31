@@ -41,3 +41,9 @@ Konfigurasi build: `minSdk` 35, `targetSdk` 36, `compileSdk` 37.2. Dengan JDK 21
 APK rilis hanya mendukung `arm64-v8a` dan hanya menyertakan 10 lokal yang didukung. Penciutan kode dan sumber daya R8 serta penghapusan metadata yang tidak diperlukan digunakan untuk memperkecil ukuran APK. Pustaka JNI disimpan tanpa kompresi agar dapat dimuat langsung dari APK.
 
 Profile Tools dirilis di bawah [MIT License](../LICENSE). Aplikasi menggunakan Material 3 dan menerapkan Dynamic Color secara otomatis pada perangkat yang mendukung. Ketuk **Lisensi sumber terbuka** untuk melihat lisensi aplikasi dan pustaka dalam layar penuh serta menyalin teksnya.
+
+## Dukung pengembangan
+
+Jika proyek ini bermanfaat bagi Anda, Anda bisa mendukung pengembangannya melalui [GitHub Sponsors](https://github.com/sponsors/ryuya0124).
+
+[![Dukung pengembangan](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)
