@@ -22,7 +22,7 @@ Uygulama başlatıldığında ve ekrana her döndüğünüzde durumu denetler. Y
 
 Yazılım geçersiz kılma gerektiren cihazlar, `services.jar` için önbelleğe alınmış bir tarama kullanır. Vector bağlandığında geçerli önbellek yoksa veya güncel değilse uygulama kendi sürecinde DexKit’i çalıştırır. Özel alan kanca hedefini işletim sistemi derlemesi ve modül sürümüne göre kalıcı önbellekte saklar ve `system_server` ile paylaşır. İşletim sistemi güncellemesinden sonra önbelleği yenilemek için uygulamayı bir kez açın.
 
-`system_server` başlatma hataları tekrarlandığında kanca otomatik olarak duraklatılır. **Çökme koruması** bölümü mevcut başlatma kararlılığı doğrulama deneme sayısını veya kancanın duraklatılıp duraklatılmadığını gösterir; ayrıca eksik, okunamayan ve geçersiz kayıtları da ayrı ayrı belirtir. Başlatma kararlılığının kontrol edildiği ilk 50 saniye boyunca sıcak yeniden yükleme ertelenir.
+`system_server` başlatma hataları tekrarlandığında kanca otomatik olarak duraklatılır. **Çökme koruması** bölümü mevcut başlatma kararlılığı doğrulama deneme sayısını veya kancanın duraklatılıp duraklatılmadığını gösterir; ayrıca eksik, okunamayan ve geçersiz kayıtları da ayrı ayrı belirtir. Sıcak yeniden yükleme, 15 ila 50 saniye süren başlatma kararlılığı kontrolü boyunca ertelenir.
 
 Vector’a bağlıyken **Çökme korumasını sıfırla** düğmesine dokunarak root erişimi olmadan engeli kaldırabilirsiniz. Kanca bir sonraki `system_server` başlatmasında veya sıcak yeniden yüklemede yeniden çalışır. Modül veya işletim sistemi derlemesi güncellendiğinde de engel otomatik olarak kaldırılır.
 

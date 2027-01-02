@@ -22,7 +22,7 @@ The app checks the status on launch and whenever you return to the screen. If ro
 
 Devices that need the firmware override use a cached scan of `services.jar`. If the cache is missing or outdated when Vector connects, the app runs DexKit in its own process. It stores the Private Space hook target in a persistent cache keyed by OS build and module version and shares it with `system_server`. After an OS update, open the app once to refresh the cache.
 
-Repeated startup failures in `system_server` automatically pause the hook. The **Crash protection** section shows the current startup attempt or whether the hook has paused. It also identifies missing, unreadable, and invalid records. Hot reload is deferred during the initial 50-second stability check.
+Repeated startup failures in `system_server` automatically pause the hook. The **Crash protection** section shows the current startup attempt or whether the hook has paused. It also identifies missing, unreadable, and invalid records. Hot reload is deferred during the startup stability check, which lasts 15 to 50 seconds.
 
 While connected to Vector, tap **Reset crash protection** to clear the block without root access. The hook resumes on the next `system_server` start or hot reload. Updating the module or OS build also clears the block automatically.
 

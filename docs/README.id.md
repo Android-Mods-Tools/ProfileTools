@@ -22,7 +22,7 @@ Aplikasi memeriksa status saat dibuka dan setiap kali Anda kembali ke layar. Jik
 
 Perangkat yang memerlukan penimpaan firmware menggunakan hasil pemindaian `services.jar` yang disimpan dalam cache. Jika cache tidak ada atau sudah kedaluwarsa saat Vector terhubung, aplikasi akan menjalankan DexKit pada prosesnya sendiri. Target hook Ruang pribadi disimpan dalam cache persisten berdasarkan build OS dan versi modul, lalu dibagikan ke `system_server`. Setelah pembaruan OS, buka aplikasi sekali untuk menyegarkan cache.
 
-Kegagalan startup berulang pada `system_server` akan menjeda hook secara otomatis. Bagian **Perlindungan crash** menampilkan percobaan verifikasi stabilitas startup saat ini atau status jeda hook, serta membedakan catatan yang belum ada, tidak dapat dibaca, dan tidak valid. Muat ulang panas ditunda selama 50 detik pertama pemeriksaan stabilitas.
+Kegagalan startup berulang pada `system_server` akan menjeda hook secara otomatis. Bagian **Perlindungan crash** menampilkan percobaan verifikasi stabilitas startup saat ini atau status jeda hook, serta membedakan catatan yang belum ada, tidak dapat dibaca, dan tidak valid. Muat ulang panas ditunda selama pemeriksaan stabilitas startup yang berlangsung antara 15 dan 50 detik.
 
 Saat terhubung ke Vector, ketuk **Reset perlindungan crash** untuk menghapus blokir tanpa memerlukan akses root. Hook akan berjalan kembali pada startup `system_server` atau muat ulang panas berikutnya. Memperbarui modul atau build OS juga akan menghapus blokir secara otomatis.
 

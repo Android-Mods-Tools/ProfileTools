@@ -22,7 +22,7 @@ O app verifica o status ao abrir e sempre que você retorna à tela. Se o acesso
 
 Dispositivos que precisam da substituição de firmware usam uma análise em cache do `services.jar`. Se o cache estiver ausente ou desatualizado quando o Vector se conectar, o app executa o DexKit em seu próprio processo. O alvo de hook do Espaço privado é salvo em cache persistente por build do sistema e versão do módulo, sendo compartilhado com o `system_server`. Após uma atualização do sistema, abra o app uma vez para atualizar o cache.
 
-Falhas repetidas na inicialização do `system_server` pausam o hook automaticamente. A seção **Proteção contra falhas** exibe a tentativa atual de verificação de estabilidade na inicialização ou se o hook foi pausado, identificando também registros ausentes, ilegíveis ou inválidos. A recarga rápida é adiada durante os 50 segundos iniciais de verificação de estabilidade.
+Falhas repetidas na inicialização do `system_server` pausam o hook automaticamente. A seção **Proteção contra falhas** exibe a tentativa atual de verificação de estabilidade na inicialização ou se o hook foi pausado, identificando também registros ausentes, ilegíveis ou inválidos. A recarga rápida é adiada durante a verificação de estabilidade na inicialização, que dura de 15 a 50 segundos.
 
 Enquanto estiver conectado ao Vector, toque em **Redefinir proteção contra falhas** para remover o bloqueio sem precisar de acesso root. O hook volta a ser executado no próximo início do `system_server` ou na próxima recarga rápida. Atualizar o módulo ou a build do sistema também remove o bloqueio automaticamente.
 

@@ -22,7 +22,7 @@ La aplicación comprueba el estado al iniciarse y cada vez que regresas a la pan
 
 Los dispositivos que requieren la anulación de firmware utilizan un análisis en caché de `services.jar`. Si no hay una caché válida o está desactualizada al conectarse con Vector, la aplicación ejecuta DexKit en su propio proceso. Almacena el objetivo del hook de Espacio privado en una caché persistente asociada a la compilación del sistema operativo y a la versión del módulo, y la comparte con `system_server`. Tras actualizar el sistema operativo, abre la aplicación una vez para actualizar la caché.
 
-Los fallos repetidos al iniciar `system_server` pausan el hook automáticamente. La sección **Protección contra fallos** muestra el intento actual de verificación de estabilidad de inicio o si el hook está en pausa, además de distinguir registros inexistentes, ilegibles o no válidos. La recarga en caliente se pospone durante los primeros 50 segundos de comprobación de estabilidad.
+Los fallos repetidos al iniciar `system_server` pausan el hook automáticamente. La sección **Protección contra fallos** muestra el intento actual de verificación de estabilidad de inicio o si el hook está en pausa, además de distinguir registros inexistentes, ilegibles o no válidos. La recarga en caliente se pospone mientras se comprueba la estabilidad del inicio, lo que tarda entre 15 y 50 segundos.
 
 Mientras estés conectado a Vector, toca **Restablecer protección contra fallos** para eliminar el bloqueo sin necesidad de acceso root. El hook se reanuda en el próximo inicio de `system_server` o recarga en caliente. Actualizar el módulo o la compilación del sistema operativo también elimina el bloqueo automáticamente.
 

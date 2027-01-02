@@ -75,7 +75,7 @@ class LicenseDocumentsActivity : AppCompatActivity() {
             Document("AndroidX", "Apache-2.0", "ui-licenses/apache.txt"),
             Document("Material Components", "Apache-2.0", "ui-licenses/apache.txt"),
             Document("libxposed Service", "Apache-2.0", "ui-licenses/apache.txt"),
-            Document("xposed-runtime-kit 0.2.2", "MIT", "ui-licenses/project.txt"),
+            Document("xposed-runtime-kit 0.2.3", "MIT", "ui-licenses/project.txt"),
             Document("DexKit 2.3.1", "LGPL-3.0", "ui-licenses/lgpl-3.0.txt"),
             Document("DexKit 2.3.1", "Apache-2.0", "ui-licenses/apache.txt"),
         )

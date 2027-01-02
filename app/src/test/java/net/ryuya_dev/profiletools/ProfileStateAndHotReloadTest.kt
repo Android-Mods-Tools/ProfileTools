@@ -11,6 +11,7 @@ import java.lang.reflect.Proxy
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import net.ryuya_dev.profiletools.ProfileState.Result as ProfileResult
 import org.junit.After
@@ -309,6 +310,50 @@ class ProfileStateAndHotReloadTest {
     }
 
     @Test
+    fun systemHealthCheckDefersRetirementUntilBootCompletesAndFiresOnce() {
+        val gate = HotReloadGate()
+        gate.addRequiredRetireAction { timer.shutdown() }
+        val bootCompleted = AtomicBoolean()
+        val firstPoll = CompletableFuture<Long>()
+        val secondPoll = CompletableFuture<Long>()
+        val healthy = CountDownLatch(1)
+        val calls = AtomicInteger()
+        val minDelayMs = 20L
+        val pollIntervalMs = 20L
+        val startedAt = System.nanoTime()
+        timer.scheduleSystemHealthy(
+            maxDelayMs = 5_000L,
+            minDelayMs = minDelayMs,
+            pollIntervalMs = pollIntervalMs,
+            isBootCompleted = {
+                val completed = bootCompleted.get()
+                val now = System.nanoTime()
+                if (!firstPoll.complete(now)) secondPoll.complete(now)
+                completed
+            },
+        ) {
+            calls.incrementAndGet()
+            healthy.countDown()
+        }
+
+        assertFalse(timer.retireAfterStability(gate) { error("起動確認中です") })
+        val firstAt = firstPoll.get(2, TimeUnit.SECONDS)
+        val secondAt = secondPoll.get(2, TimeUnit.SECONDS)
+        assertTrue(firstAt - startedAt >= TimeUnit.MILLISECONDS.toNanos(minDelayMs))
+        assertTrue(secondAt - firstAt >= TimeUnit.MILLISECONDS.toNanos(pollIntervalMs))
+        assertFalse(timer.retireAfterStability(gate) { error("起動完了を待っています") })
+        assertFalse(gate.isRetired)
+        assertEquals(0, calls.get())
+
+        bootCompleted.set(true)
+        assertTrue(healthy.await(2, TimeUnit.SECONDS))
+        assertFalse(timer.hasQueuedTask)
+        assertTrue(timer.retireAfterStability(gate) {})
+        assertTrue(gate.isFullyRetired)
+        assertEquals(1, calls.get())
+    }
+
+    @Test
     fun requiredRetirementWaitsForAnUninterruptibleWriteAndRetriesOnlyShutdown() {
         val gate = HotReloadGate()
         val entered = CountDownLatch(1)
@@ -544,6 +589,31 @@ class ProfileStateAndHotReloadTest {
         }
         assertTrue(finished.await(5, TimeUnit.SECONDS))
         assertEquals(listOf("latest"), events)
+    }
+
+    @Test
+    fun rollbackAndShutdownCancelSystemHealthChecks() {
+        val fired = CountDownLatch(1)
+        fun scheduleCheck() = timer.scheduleSystemHealthy(
+            maxDelayMs = 5_000L,
+            minDelayMs = 200L,
+            isBootCompleted = { true },
+        ) { fired.countDown() }
+
+        val tx = HookTransaction()
+        tx.addCleanup(scheduleCheck())
+        assertTrue(timer.hasQueuedTask)
+        tx.rollback()
+        assertFalse(timer.hasQueuedTask)
+        assertTrue(timer.hasActiveExecutor)
+        assertFalse(fired.await(400, TimeUnit.MILLISECONDS))
+
+        scheduleCheck()
+        assertTrue(timer.hasQueuedTask)
+        assertTrue(timer.shutdown())
+        assertFalse(timer.hasQueuedTask)
+        assertFalse(timer.hasActiveExecutor)
+        assertEquals(1L, fired.count)
     }
 
     @Test

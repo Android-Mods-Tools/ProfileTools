@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.util.Log
 import dev.ryuya.xposedkit.AutoDeoptSession
 import dev.ryuya.xposedkit.CancelHandle
+import dev.ryuya.xposedkit.CrashGuardPolicy
 import dev.ryuya.xposedkit.HookTransaction
 import dev.ryuya.xposedkit.HotReloadGate
 import dev.ryuya.xposedkit.PendingOldHooks
@@ -15,7 +16,6 @@ import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.HotReloadedParam
 import io.github.libxposed.api.XposedModuleInterface.HotReloadingParam
 import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
-import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -102,7 +102,9 @@ class ProfileHook : XposedModule() {
             session.deoptimizeSync(listOf(getBoolean, eligibility))
             overrides.enabled(SystemClock.elapsedRealtime())
             tx.addCleanup(
-                healthTimer.schedule(TimeUnit.SECONDS.toMillis(HEALTHY_DELAY_SECONDS)) {
+                healthTimer.scheduleSystemHealthy(
+                    maxDelayMs = TimeUnit.SECONDS.toMillis(HEALTHY_DELAY_SECONDS),
+                ) {
                     if (CrashGuard.markHealthy(attempt)) {
                         Log.i(TAG, "正常起動を記録しました")
                     } else {
@@ -147,12 +149,12 @@ class ProfileHook : XposedModule() {
     }
 }
 
-/** 現在の世代で最後に予約されたヘルスチェックだけを実行する。 */
+/** 現在の世代で最後に予約された処理だけを実行する。 */
 internal class HealthCheckTimer(private val name: String = "ProfileTools-Health") {
     private val lock = Any()
     private val sessionCounter = AtomicLong(0L)
     private var retired = false
-    private var pendingTask: ScheduledFuture<*>? = null
+    private var pendingHandle: CancelHandle? = null
     private var executor: ScheduledThreadPoolExecutor? = null
 
     internal val isRetired: Boolean
@@ -167,37 +169,66 @@ internal class HealthCheckTimer(private val name: String = "ProfileTools-Health"
     fun cancelPending() {
         synchronized(lock) {
             sessionCounter.incrementAndGet()
-            pendingTask?.cancel(false)
-            pendingTask = null
+            pendingHandle?.cancel()
+            pendingHandle = null
         }
     }
 
-    fun schedule(delayMs: Long, action: () -> Unit): CancelHandle = synchronized(lock) {
+    fun schedule(delayMs: Long, action: () -> Unit): CancelHandle = scheduleTask(action) { exec, task ->
+        val future = exec.schedule(task, delayMs, TimeUnit.MILLISECONDS)
+        CancelHandle { future.cancel(false) }
+    }
+
+    fun scheduleSystemHealthy(
+        maxDelayMs: Long,
+        minDelayMs: Long = CrashGuardPolicy.DEFAULT_SYSTEM_BOOT_HEALTHY_MIN_DELAY_MS,
+        pollIntervalMs: Long = CrashGuardPolicy.DEFAULT_SYSTEM_BOOT_POLL_INTERVAL_MS,
+        isBootCompleted: () -> Boolean = CrashGuardPolicy::isSystemBootCompleted,
+        action: () -> Unit,
+    ): CancelHandle = scheduleTask(action) { exec, onHealthy ->
+        CrashGuardPolicy.scheduleSystemHealthy(
+            executor = exec,
+            onHealthy = onHealthy,
+            minDelayMs = minDelayMs,
+            maxDelayMs = maxDelayMs,
+            pollIntervalMs = pollIntervalMs,
+            isBootCompleted = isBootCompleted,
+        )
+    }
+
+    /** 起動確認はポーリングを含めて一件の予約として扱う。 */
+    private fun scheduleTask(
+        action: () -> Unit,
+        submit: (ScheduledThreadPoolExecutor, Runnable) -> CancelHandle,
+    ): CancelHandle = synchronized(lock) {
         if (retired) return CancelHandle.NO_OP
         val sessionId = sessionCounter.incrementAndGet()
-        pendingTask?.cancel(false)
+        pendingHandle?.cancel()
+        pendingHandle = null
         val exec = executor ?: createExecutor().also { executor = it }
-        val future = exec.schedule(checkTask@{
+        // 遅延がゼロでも、ワーカーはハンドルの登録が終わるまで同じロックで待つ。
+        lateinit var handle: CancelHandle
+        handle = submit(exec, Runnable {
             synchronized(lock) {
-                if (sessionCounter.get() != sessionId || retired) return@checkTask
-                pendingTask = null
+                if (sessionCounter.get() != sessionId || retired) return@Runnable
+                if (pendingHandle === handle) pendingHandle = null
             }
             action()
-        }, delayMs, TimeUnit.MILLISECONDS)
-        pendingTask = future
+        })
+        pendingHandle = handle
         CancelHandle {
             synchronized(lock) {
                 // 古いハンドルを取り消しても、後から予約したタスクは無効にしない。
                 sessionCounter.compareAndSet(sessionId, sessionId + 1)
-                future.cancel(false)
-                if (pendingTask === future) pendingTask = null
+                handle.cancel()
+                if (pendingHandle === handle) pendingHandle = null
             }
         }
     }
 
     fun retireAfterStability(gate: HotReloadGate, save: () -> Unit): Boolean {
         // 同一プロセス内の起動確認中は世代交代を延期し、短時間の再読込をクラッシュに数えない。
-        if (synchronized(lock) { pendingTask != null }) return false
+        if (synchronized(lock) { pendingHandle != null }) return false
         // 書き込み開始後は必須解除処理で実際の終了を待つ。
         return gate.tryRetire(save)
     }
