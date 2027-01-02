@@ -58,6 +58,7 @@ read_user_state() {
             if (!owner && $2 ~ /^android\.os\.usertype\.full\./) extraUsers = 1
             next
         }
+        !owner && /^    Flags:/ && $0 ~ /[|(]SECURE_FOLDER[|)]/ { secureFolderExists = 1 }
         owner && /^    Restrictions:$/ { if (!typed || restrictions++) exit 1; inBase = 1; next }
         owner && /^    Device policy restrictions:$/ { if (!inBase) exit 1; inBase = 0; policy = 1; next }
         owner && /^    Effective restrictions:$/ { if (!policy) exit 1; policy = 0; complete = 1; next }
@@ -83,6 +84,7 @@ read_user_state() {
         END {
             if (!header || !restrictions || !endUsers || !footer) exit 1
             if (privateExists) print "private_exists"
+            print "secure_folder_exists=" (secureFolderExists ? "true" : "false")
             if (extraUsers) print "users_exist"
             print "private_ready=" ready
             print "switchable=" switchable
@@ -126,6 +128,7 @@ report() {
     switch=$(get_switch) || fail unreadable
     printf 'work=%s\nprivate=%s\nregular=%s\nmax=%s\nswitch=%s\n' "$work" "$private" "$regular" "$max" "$switch"
     printf '%s\n' "$parsed" | grep -E '^(private_ready|switchable)='
+    printf '%s\n' "$parsed" | grep -E '^secure_folder_exists='
     if oem=$(cmd overlay lookup android android:bool/zz_moto_config_private_space_enabled 2>/dev/null); then
         case "$oem" in true|false) printf 'private_oem=%s\n' "$oem" ;; esac
     fi
@@ -140,6 +143,13 @@ report() {
 
 read_user_state
 [ "$action" != status ] || { report; exit 0; }
+
+if [ "$action" = secure_folder_refresh ]; then
+    am force-stop --user 0 com.samsung.knox.securefolder >/dev/null || fail restart
+    printf 'operation_done=true\n'
+    report
+    exit 0
+fi
 
 case "$action" in
     work_enable|work_restore) section=work; restriction=no_add_managed_profile ;;

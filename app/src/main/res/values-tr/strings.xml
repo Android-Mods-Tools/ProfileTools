@@ -54,4 +54,18 @@
     <string name="guard_status_missing">Henüz çökme koruması kaydı yok</string>
     <string name="guard_status_unreadable">Çökme koruması kaydı okunamadı</string>
     <string name="guard_status_invalid">Geçersiz çökme koruması kaydı</string>
+    <string name="secure_folder_title">Güvenli Klasör</string>
+    <string name="secure_folder_body">Samsung Güvenli Klasör cihaz sahibi kontrolünü geçer. Vector içinde Güvenli Klasör’ü Profile Tools kapsamına ekleyin.</string>
+    <string name="secure_folder_warning_title">Güvenli Klasör verileri kaybolabilir</string>
+    <string name="secure_folder_warning">Knox oluşturmayı yine de engelleyebilir veya ilke yeniden uygulandığında klasörü silebilir. Verileri yedekleyin.</string>
+    <string name="secure_folder_open">Güvenli Klasör’ü aç</string>
+    <string name="secure_folder_unavailable">Güvenli Klasör açılamadı.</string>
+    <string name="secure_folder_saved">Ayar kaydedildi. Kontrol için Güvenli Klasör’ü yeniden açın.</string>
+    <string name="secure_folder_sync_pending">Cihaza kaydedildi; Vector bekleniyor.</string>
+    <string name="secure_folder_vector_missing">Vector bağlı değil. Profile Tools’u ve Güvenli Klasör kapsamını etkinleştirin.</string>
+    <string name="secure_folder_status_on">İzin açık. Oluşturmak için Güvenli Klasör’ü açın.</string>
+    <string name="secure_folder_status_off">Samsung kontrolü normal çalışıyor.</string>
+    <string name="secure_folder_status_created">Güvenli Klasör oluşturuldu. Verileri korumak için geri alma devre dışı.</string>
+    <string name="secure_folder_restart_needed">Ayar kaydedildi ancak Güvenli Klasör yeniden başlatılamadı. Kapatıp tekrar açın.</string>
+    <string name="secure_folder_restarted">Ayar kaydedildi ve Güvenli Klasör yeniden başlatıldı. Oluşturmayı kontrol etmek için açın.</string>
 </resources>

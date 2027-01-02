@@ -11,6 +11,10 @@ Em dispositivos nos quais o Dhizuku é o Device Owner do usuário principal, o P
 
 É necessário um dispositivo `arm64-v8a` com Android 15 (API 35) ou superior e acesso root. Você pode instalar ou atualizar o Profile Tools usando o APK assinado em [GitHub Releases](https://github.com/Android-Mods-Tools/ProfileTools/releases) ou pelo [Android Mods Manager](https://github.com/Android-Mods-Tools/AndroidModsManager).
 
+## Pasta Segura da Samsung
+
+Em aparelhos Samsung, o Profile Tools mostra Pasta Segura no lugar do Espaço privado. Ative o Profile Tools no Vector e inclua **Pasta Segura** no escopo. Toque em **Permitir**; o processo da Pasta Segura será reiniciado. Depois, abra a Pasta Segura e conclua a configuração. O status **Pasta Segura criada** confirma que ela existe no aparelho. Mantenha uma cópia de segurança dos dados.
+
 ## Como usar
 
 **Não armazene dados importantes no Espaço privado.** Se o Android reaplicar a restrição logo no início da inicialização, o Espaço privado e seus dados podem ser apagados antes que o acesso root fique disponível. Para proteger esses dados, a opção **Restaurar** fica indisponível para o Espaço privado enquanto ele existir.

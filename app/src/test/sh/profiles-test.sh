@@ -10,7 +10,10 @@ state="$sandbox/restore"
 mkdir "$state"
 cat > "$sandbox/runner" <<'MOCK'
 id() { echo 0; }
-am() { echo 0; }
+am() {
+    if [ "$1" = get-current-user ]; then echo 0
+    else echo "$*" >> "$sandbox/writes"; fi
+}
 dpm() { echo 'User 0: admin=com.rosan.dhizuku/.Admin,DeviceOwner'; }
 dumpsys() {
     echo dump >> "$sandbox/dumps"
@@ -98,8 +101,22 @@ echo true > "$sandbox/fw.show_multiuserui"
 echo 4 > "$sandbox/fw.max_users"
 run_action status
 grep -qx 'max=4' "$sandbox/result"
+grep -qx 'secure_folder_exists=false' "$sandbox/result"
 grep -qx 'private_ready=unknown' "$sandbox/result"
 grep -qx 'guard_status=missing' "$sandbox/result"
+{
+    cat "$sandbox/owner"
+    echo '  UserInfo{150:Secure Folder:61010} serialNo=150 parentId=0'
+    echo '    Type: android.os.usertype.profile.PRIVATE'
+    echo '    Flags: 397328 (INITIALIZED|PROFILE|SECURE_FOLDER)'
+    cat "$sandbox/end"
+} > "$sandbox/users"
+run_action status
+grep -qx 'secure_folder_exists=true' "$sandbox/result"
+run_action secure_folder_refresh
+grep -qx 'force-stop --user 0 com.samsung.knox.securefolder' "$sandbox/writes"
+grep -qx 'operation_done=true' "$sandbox/result"
+complete_dump
 mkdir "$sandbox/guard"
 run_action status
 grep -qx 'guard_status=unreadable' "$sandbox/result"

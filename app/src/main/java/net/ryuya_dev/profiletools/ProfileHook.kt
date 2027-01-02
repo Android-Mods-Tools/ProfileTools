@@ -1,6 +1,7 @@
 package net.ryuya_dev.profiletools
 
 import android.content.res.Resources
+import android.app.Application
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -10,12 +11,14 @@ import dev.ryuya.xposedkit.CrashGuardPolicy
 import dev.ryuya.xposedkit.HookTransaction
 import dev.ryuya.xposedkit.HotReloadGate
 import dev.ryuya.xposedkit.PendingOldHooks
+import dev.ryuya.xposedkit.ProcessGuards
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedInterface.ExceptionMode
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.HotReloadedParam
 import io.github.libxposed.api.XposedModuleInterface.HotReloadingParam
 import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
+import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -24,6 +27,7 @@ import java.util.concurrent.atomic.AtomicLong
 /** オプションの OEM リソースのみを上書きする。その他の利用可否判定は UserManager 本体に委ねる。 */
 class ProfileHook : XposedModule() {
     @Volatile private var systemLoader: ClassLoader? = null
+    @Volatile private var secureFolderLoader: ClassLoader? = null
 
     private val pendingOldHooks = PendingOldHooks { error -> Log.w(TAG, "Failed to unhook old handle", error) }
     private val hotReloadGate = HotReloadGate { error -> Log.w(TAG, "Failed to run retire action", error) }
@@ -43,20 +47,76 @@ class ProfileHook : XposedModule() {
         install(param.classLoader)
     }
 
+    override fun onPackageReady(param: PackageReadyParam) {
+        if (param.packageName != SECURE_FOLDER_PACKAGE ||
+            !ProcessGuards.isEligibleAppProcess(
+                packageName = param.packageName,
+                processName = Application.getProcessName(),
+                isFirstPackage = param.isFirstPackage,
+                requireMainProcess = true,
+            )
+        ) return
+        installSecureFolder(param.classLoader)
+    }
+
     override fun onHotReloading(param: HotReloadingParam): Boolean {
-        val loader = systemLoader ?: return false
-        return healthTimer.retireAfterStability(hotReloadGate) { param.setSavedInstanceState(loader) }
+        systemLoader?.let { loader ->
+            return healthTimer.retireAfterStability(hotReloadGate) { param.setSavedInstanceState(loader) }
+        }
+        val loader = secureFolderLoader ?: return false
+        return hotReloadGate.tryRetire { param.setSavedInstanceState(loader) }
     }
 
     override fun onHotReloaded(param: HotReloadedParam) {
-        handleHotReloaded(
-            param.isSystemServer,
-            param.savedInstanceState,
-            param.oldHookHandles,
-            pendingOldHooks,
-            ::install,
-        )
+        if (param.isSystemServer) {
+            handleHotReloaded(true, param.savedInstanceState, param.oldHookHandles,
+                pendingOldHooks, ::install)
+        } else {
+            pendingOldHooks.track(param.oldHookHandles)
+            pendingOldHooks.unhookAfter {
+                (param.savedInstanceState as? ClassLoader)?.let(::installSecureFolder)
+            }
+        }
     }
+
+    /** Samsung の作成前検査だけを対象アプリ内で解除する。Knox 側の検査は変更しない。 */
+    private fun installSecureFolder(loader: ClassLoader): Boolean =
+        hotReloadGate.runOrBypass({ false }) {
+            try {
+                val resultClass = loader.loadClass("$CHECKER_PACKAGE.ProvisioningResult")
+                val tx = HookTransaction { error -> Log.w(TAG, "Secure Folder hook rollback failed", error) }
+                try {
+                    for (name in listOf("DOEnabledChecker", "DeviceOwnedManagedProfileChecker")) {
+                        val method = loader.loadClass("$CHECKER_PACKAGE.$name")
+                            .getDeclaredMethod("isPossibleToSetup", resultClass)
+                        check(method.returnType == Boolean::class.javaPrimitiveType)
+                        tx.addHook(
+                            hook(method).setId("secure-folder-$name")
+                                .setExceptionMode(ExceptionMode.PROTECTIVE)
+                                .intercept { chain ->
+                                    if (hotReloadGate.isRetired) chain.proceed()
+                                    else hotReloadGate.invoke(chain) {
+                                        if (secureFolderOverrideEnabled()) true else chain.proceed()
+                                    }
+                                },
+                        )
+                    }
+                    tx.commit()
+                    true
+                } catch (error: Throwable) {
+                    tx.rollback()
+                    Log.w(TAG, "Secure Folder checker contract unavailable", error)
+                    false
+                }
+            } finally {
+                secureFolderLoader = loader
+            }
+        }
+
+    private fun secureFolderOverrideEnabled(): Boolean = runCatching {
+        ParcelFileDescriptor.AutoCloseInputStream(openRemoteFile(SECURE_FOLDER_OVERRIDE_FILE))
+            .use { it.read() == 1 }
+    }.getOrDefault(false)
 
     private fun install(loader: ClassLoader): Boolean =
         hotReloadGate.runOrBypass({ false }) {
@@ -123,6 +183,9 @@ class ProfileHook : XposedModule() {
 
     companion object {
         private const val TAG = "ProfileTools"
+        private const val SECURE_FOLDER_PACKAGE = "com.samsung.knox.securefolder"
+        private const val CHECKER_PACKAGE =
+            "com.samsung.knox.securefolder.provisioning.setup.viewmodel.preprovisioningchecker"
         private const val HEALTHY_DELAY_SECONDS = 50L
 
         internal fun handleHotReloaded(

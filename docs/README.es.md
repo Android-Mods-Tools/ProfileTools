@@ -11,6 +11,10 @@ En dispositivos donde Dhizuku es el Device Owner del usuario principal, Profile 
 
 Se requiere un dispositivo `arm64-v8a` con Android 15 (API 35) o posterior y acceso root. Puedes instalar o actualizar Profile Tools mediante el APK firmado de [GitHub Releases](https://github.com/Android-Mods-Tools/ProfileTools/releases) o a través de [Android Mods Manager](https://github.com/Android-Mods-Tools/AndroidModsManager).
 
+## Carpeta Segura en Samsung
+
+En Samsung, Profile Tools muestra Carpeta Segura en lugar de Espacio privado. Activa Profile Tools en Vector y añade **Carpeta Segura** a su alcance. Pulsa **Permitir** en Profile Tools; la aplicación reiniciará el proceso de Carpeta Segura. Después, ábrela y completa la configuración. El estado **Carpeta Segura creada** confirma que existe en el dispositivo. Conserva una copia de seguridad de tus datos.
+
 ## Uso
 
 **No guardes datos importantes en el Espacio privado.** Si Android vuelve a aplicar la restricción al principio del arranque, podría eliminar el Espacio privado y sus datos antes de que el acceso root esté disponible. Para proteger esos datos, la opción **Restaurar** no está disponible para el Espacio privado mientras exista uno.

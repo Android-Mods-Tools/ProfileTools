@@ -7,48 +7,54 @@
 
 日本語 · [English](README.en.md) · [한국어](docs/README.ko.md) · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md) · [Русский](docs/README.ru.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Bahasa Indonesia](docs/README.id.md) · [Türkçe](docs/README.tr.md) · [Español](docs/README.es.md)
 
-Profile Tools は、メインユーザーの Device Owner が Dhizuku の端末で、仕事用プロファイル（Island・Shelter）、プライベートスペース、追加ユーザーの作成を許可します。
+Profile Tools は、端末のポリシーで隠れているプロファイルやユーザーの作成項目を使えるようにするアプリです。
 
-Android 15（API 35）以降の `arm64-v8a` 端末と Root 権限が必要です。[GitHub Releases](https://github.com/Android-Mods-Tools/ProfileTools/releases) の署名済み APK または [Android Mods Manager](https://github.com/Android-Mods-Tools/AndroidModsManager) からインストール・更新できます。
+| 項目 | 対象 | 作成する場所 |
+| --- | --- | --- |
+| 仕事用プロファイル | 対応するAndroid端末 | Island・Shelterなど |
+| プライベートスペース | Samsung以外の対応端末 | Androidの設定 |
+| セキュリティフォルダ | Samsung端末 | Samsungのセキュリティフォルダ |
+| 追加ユーザー | 対応するAndroid端末 | Androidの設定 |
+
+## 利用条件
+
+- Android 15以降の64ビットARM端末
+- メインユーザーのDevice OwnerがDhizuku
+- アプリに付与できるRoot権限
+- Samsungのセキュリティフォルダ、またはメーカー固有のプライベートスペース制限を扱う場合は、libxposed API 102対応のVector
+
+[GitHub Releases](https://github.com/Android-Mods-Tools/ProfileTools/releases)から署名済みAPKを入手できます。[Android Mods Manager](https://github.com/Android-Mods-Tools/AndroidModsManager)からのインストール・更新にも対応しています。
 
 ## 使い方
 
-**プライベートスペースには重要なデータを保存しないでください。** 起動直後に Android が制限を再適用すると、Root が使えるようになる前にプライベートスペースとそのデータが削除されることがあります。既存のプライベートスペースを保護するため、スペースがある間はその項目の「元に戻す」を実行できません。
+1. 端末のメインユーザーでProfile Toolsを開き、Root権限を許可します。
+2. 「状態を確認」を押し、使いたい項目の「許可」を押します。
+3. 仕事用プロファイルはIsland・Shelterなどで、追加ユーザーやプライベートスペースはAndroidの設定で作成します。
 
-1. メインユーザーでアプリを開き、Root アクセスを許可します。
-2. 使いたい項目の「許可」を押します。
-3. 仕事用プロファイルは Island または Shelter で、プライベートスペースと通常ユーザーは Android の設定で作成します。
+### Samsungのセキュリティフォルダ
 
-一部の端末では、メーカー設定でもプライベートスペースが無効になっています。アプリがこの制限を検出した場合は、libxposed API 102 対応の Vector で Profile Tools を有効にし、「Androidシステム」をスコープに追加してください。初回は Vector がモジュールを読み込んだ後に設定が反映されます。
+1. VectorでProfile Toolsを有効にし、対象アプリに「セキュリティフォルダ」を追加します。
+2. Profile Toolsの「セキュリティフォルダ」で「許可」を押します。設定の反映後、セキュリティフォルダのアプリだけが自動で再起動します。
+3. 「セキュリティフォルダを開く」を押し、画面に従って作成します。作成後はProfile Toolsに「セキュリティフォルダ作成済み」と表示されます。
 
-アプリの起動時と画面に戻ったときに状態を確認します。端末の再起動後に Root がまだ使えない場合は、前回許可した項目だけを間隔を空けて再試行します。
+初回に「セキュリティポリシーによって制限されています」と表示された場合は、Vectorの対象アプリを確認し、セキュリティフォルダを閉じて開き直してください。Vectorのフックは、既に起動しているアプリには反映されません。
 
-## システム解析キャッシュとクラッシュ保護
+Samsung端末ではAndroidのプライベートスペース項目を表示しません。このアプリが解除するのはセキュリティフォルダアプリの作成前チェックです。Samsung Knox側のすべての制限を解除するものではありません。
 
-メーカー設定の変更が必要な端末で、Vector 接続時に有効なキャッシュがなければ、アプリ側で DexKit を使って `services.jar` を解析します。プライベートスペースのフック対象を OS ビルドとモジュールバージョンごとに永続キャッシュし、`system_server` と共有します。OS 更新後はアプリを一度開いてキャッシュを更新してください。
+### 一部の端末でプライベートスペースが見つからない場合
 
-`system_server` の起動が連続して失敗すると、フックを自動停止します。「クラッシュ保護」には起動確認中の試行回数やフックの停止状態が表示されます。記録が未作成の場合や読み取りに失敗した場合も区別して表示します。起動確認中（最短 15 秒、最長 50 秒）はホットリロードを延期します。
+VectorでProfile Toolsを有効にし、対象に「Androidシステム」を追加してください。OS更新後はProfile Toolsを一度開き、状態を確認してください。
 
-Vector に接続中に「クラッシュ保護を解除」を押すと、次回の `system_server` 起動またはホットリロードでフックが再開します。この操作に Root 権限は不要です。モジュールまたは OS ビルドの更新時にもブロックは自動で解除されます。
+## データについて
 
-## 対応言語
+AndroidやSamsungが制限を再適用すると、作成済みのプライベートスペースやセキュリティフォルダが削除される可能性があります。大切なデータは別の場所にもバックアップしてください。データ保護のため、スペースやフォルダが存在する間はその項目の「元に戻す」を押せません。
 
-次の 10 言語に対応しています。
+再起動後、一時Rootがまだ使えない場合は、前回「許可」した設定の再適用をRootが戻ってから試みます。設定画面の「許可」は変更を保存した状態、「作成済み」は端末に実際のスペースやフォルダがある状態を表します。
 
-- English / 日本語 / 한국어 / 简体中文 / 繁體中文 / Русский / Português (Brasil) / Bahasa Indonesia / Türkçe / Español
+## 対応言語とライセンス
 
-Android 13 以降の OS「アプリの言語」設定（`locales_config.xml`）に対応しており、端末のシステム設定からアプリ単位で表示言語を変更できます。
+アプリは日本語・英語・韓国語・簡体字中国語・繁体字中国語・ロシア語・ブラジルポルトガル語・インドネシア語・トルコ語・スペイン語に対応しています。端末の「アプリの言語」から切り替えられます。
 
-## ビルド・ライセンス
+本プロジェクトは[MIT License](LICENSE)で公開しています。ビルドや署名の方法は[リリース手順](docs/releasing.md)を参照してください。
 
-ビルド設定は `minSdk` 35、`targetSdk` 36、`compileSdk` 37.2 です。JDK 21、Android SDK 37.2、Build Tools 37.0.0 で `./gradlew :app:assembleDebug :app:lintDebug` を実行します。署名済み APK の作成方法は[リリース手順](docs/releasing.md)を参照してください。
-
-配布 APK は `arm64-v8a` 専用で、収録ロケールは対応する 10 言語のみです。R8 によるコード縮小とリソース縮小を有効にし、不要なメタデータを除外して軽量化しています。JNI ライブラリは APK から直接読み込めるように非圧縮で格納します。
-
-本プロジェクトは [MIT License](LICENSE) で公開しています。アプリは Material 3 を採用し、対応端末では Dynamic Color を自動適用します。「オープンソースライセンス」からアプリとライブラリのライセンスを全画面で表示し、本文をコピーできます。
-
-## 開発を応援する
-
-このプロジェクトが役に立ったら、[GitHub Sponsors](https://github.com/sponsors/ryuya0124) で開発を応援していただけるとうれしいです。
-
-[![開発を応援する](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)
+[GitHub Sponsors](https://github.com/sponsors/ryuya0124)で開発を支援できます。

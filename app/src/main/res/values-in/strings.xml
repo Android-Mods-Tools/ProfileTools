@@ -54,4 +54,18 @@
     <string name="guard_status_missing">Belum ada catatan perlindungan crash</string>
     <string name="guard_status_unreadable">Tidak dapat membaca catatan perlindungan crash</string>
     <string name="guard_status_invalid">Catatan perlindungan crash tidak valid</string>
+    <string name="secure_folder_title">Folder Aman</string>
+    <string name="secure_folder_body">Izinkan Folder Aman Samsung melewati pemeriksaan Pemilik Perangkat. Tambahkan Folder Aman ke cakupan Profile Tools di Vector.</string>
+    <string name="secure_folder_warning_title">Data Folder Aman dapat hilang</string>
+    <string name="secure_folder_warning">Knox mungkin tetap menolak pembuatan atau menghapus folder saat kebijakan diterapkan ulang. Cadangkan data yang ada.</string>
+    <string name="secure_folder_open">Buka Folder Aman</string>
+    <string name="secure_folder_unavailable">Folder Aman tidak dapat dibuka.</string>
+    <string name="secure_folder_saved">Pengaturan disimpan. Buka kembali Folder Aman untuk memeriksa.</string>
+    <string name="secure_folder_sync_pending">Disimpan di perangkat; menunggu Vector.</string>
+    <string name="secure_folder_vector_missing">Vector tidak terhubung. Aktifkan Profile Tools dan cakupan Folder Aman.</string>
+    <string name="secure_folder_status_on">Izin aktif. Buka Folder Aman untuk membuatnya.</string>
+    <string name="secure_folder_status_off">Pemeriksaan Samsung berjalan normal.</string>
+    <string name="secure_folder_status_created">Folder Aman dibuat. Pemulihan dinonaktifkan untuk melindungi data.</string>
+    <string name="secure_folder_restart_needed">Pengaturan disimpan, tetapi Folder Aman tidak dapat dimulai ulang. Tutup dan buka lagi.</string>
+    <string name="secure_folder_restarted">Pengaturan disimpan dan Folder Aman dimulai ulang. Buka untuk memeriksa pembuatan.</string>
 </resources>

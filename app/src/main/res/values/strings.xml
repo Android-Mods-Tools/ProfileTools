@@ -53,4 +53,18 @@
     <string name="guard_status_missing">No crash protection record yet</string>
     <string name="guard_status_unreadable">Could not read the crash protection record</string>
     <string name="guard_status_invalid">Invalid crash protection record</string>
+    <string name="secure_folder_title">Secure Folder</string>
+    <string name="secure_folder_body">Allow Samsung Secure Folder to pass its Device Owner setup checks. Add Secure Folder to the Profile Tools scope in Vector.</string>
+    <string name="secure_folder_warning_title">Secure Folder data may be lost</string>
+    <string name="secure_folder_warning">Knox may still block creation or remove the folder when a policy is reapplied. Back up existing data before continuing.</string>
+    <string name="secure_folder_open">Open Secure Folder</string>
+    <string name="secure_folder_unavailable">Secure Folder could not be opened.</string>
+    <string name="secure_folder_saved">Setting saved. Reopen Secure Folder to check the result.</string>
+    <string name="secure_folder_sync_pending">Saved locally; waiting to sync with Vector.</string>
+    <string name="secure_folder_vector_missing">Vector is not connected. Enable Profile Tools and its Secure Folder scope.</string>
+    <string name="secure_folder_status_on">Allow is on. Open Secure Folder to create it.</string>
+    <string name="secure_folder_status_off">Samsung setup check override disabled.</string>
+    <string name="secure_folder_status_created">Secure Folder created. Restore is disabled while it exists.</string>
+    <string name="secure_folder_restart_needed">Setting saved, but Secure Folder could not be restarted. Close it and open it again.</string>
+    <string name="secure_folder_restarted">Setting saved and Secure Folder restarted. Open it to check creation.</string>
 </resources>

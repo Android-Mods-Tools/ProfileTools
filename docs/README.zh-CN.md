@@ -11,6 +11,10 @@
 
 需要运行 Android 15（API 35）及以上版本的 `arm64-v8a` 设备与 Root 权限。您可以通过 [GitHub Releases](https://github.com/Android-Mods-Tools/ProfileTools/releases) 提供的签名 APK 或 [Android Mods Manager](https://github.com/Android-Mods-Tools/AndroidModsManager) 安装与更新。
 
+## Samsung 安全文件夹
+
+Samsung 设备会显示安全文件夹，而不显示 Android 隐私空间。请在 Vector 中启用 Profile Tools，并将**安全文件夹**加入作用域。在 Profile Tools 中点按**允许**后，安全文件夹进程会重新启动。随后打开安全文件夹完成设置。**安全文件夹已创建**表示设备上确实存在该文件夹。请备份重要数据。
+
 ## 使用方法
 
 **请勿在隐私空间中保存重要数据。** 如果 Android 在启动早期重新应用限制，可能会在 Root 权限可用之前删除隐私空间及其数据。为保护现有数据，在隐私空间存在期间无法对该项目执行**恢复默认**。

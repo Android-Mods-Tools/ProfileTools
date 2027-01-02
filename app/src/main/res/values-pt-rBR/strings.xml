@@ -54,4 +54,18 @@
     <string name="guard_status_missing">Ainda não há registro de proteção contra falhas</string>
     <string name="guard_status_unreadable">Não foi possível ler o registro de proteção contra falhas</string>
     <string name="guard_status_invalid">Registro de proteção contra falhas inválido</string>
+    <string name="secure_folder_title">Pasta Segura</string>
+    <string name="secure_folder_body">Permite que a Pasta Segura da Samsung passe na verificação do proprietário do dispositivo. Inclua-a no escopo do Profile Tools no Vector.</string>
+    <string name="secure_folder_warning_title">Os dados da Pasta Segura podem ser perdidos</string>
+    <string name="secure_folder_warning">O Knox ainda pode impedir a criação ou excluir a pasta quando a política for reaplicada. Faça backup dos dados.</string>
+    <string name="secure_folder_open">Abrir Pasta Segura</string>
+    <string name="secure_folder_unavailable">Não foi possível abrir a Pasta Segura.</string>
+    <string name="secure_folder_saved">Configuração salva. Abra a Pasta Segura novamente para conferir.</string>
+    <string name="secure_folder_sync_pending">Salvo no dispositivo; aguardando o Vector.</string>
+    <string name="secure_folder_vector_missing">Vector não está conectado. Ative o Profile Tools e o escopo da Pasta Segura.</string>
+    <string name="secure_folder_status_on">Permissão ativada. Abra a Pasta Segura para criá-la.</string>
+    <string name="secure_folder_status_off">Verificação da Samsung funcionando normalmente.</string>
+    <string name="secure_folder_status_created">Pasta Segura criada. A restauração está desativada para proteger os dados.</string>
+    <string name="secure_folder_restart_needed">Configuração salva, mas não foi possível reiniciar a Pasta Segura. Feche e abra novamente.</string>
+    <string name="secure_folder_restarted">Configuração salva e Pasta Segura reiniciada. Abra para verificar a criação.</string>
 </resources>

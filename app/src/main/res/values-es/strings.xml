@@ -54,4 +54,18 @@
     <string name="guard_status_missing">Aún no hay registro de protección contra fallos</string>
     <string name="guard_status_unreadable">No se pudo leer el registro de protección contra fallos</string>
     <string name="guard_status_invalid">Registro de protección contra fallos no válido</string>
+    <string name="secure_folder_title">Carpeta Segura</string>
+    <string name="secure_folder_body">Permite superar la comprobación de propietario del dispositivo de Carpeta Segura. Añádela al alcance de Profile Tools en Vector.</string>
+    <string name="secure_folder_warning_title">Podrían perderse los datos de Carpeta Segura</string>
+    <string name="secure_folder_warning">Knox aún puede impedir su creación o borrar la carpeta si se vuelve a aplicar la política. Haz una copia de los datos.</string>
+    <string name="secure_folder_open">Abrir Carpeta Segura</string>
+    <string name="secure_folder_unavailable">No se pudo abrir Carpeta Segura.</string>
+    <string name="secure_folder_saved">Ajuste guardado. Vuelve a abrir Carpeta Segura para comprobarlo.</string>
+    <string name="secure_folder_sync_pending">Guardado en el dispositivo; esperando a Vector.</string>
+    <string name="secure_folder_vector_missing">Vector no está conectado. Activa Profile Tools y el alcance de Carpeta Segura.</string>
+    <string name="secure_folder_status_on">Permiso activado. Abre Carpeta Segura para crearla.</string>
+    <string name="secure_folder_status_off">La comprobación de Samsung funciona normalmente.</string>
+    <string name="secure_folder_status_created">Carpeta Segura creada. Restaurar está desactivado para proteger los datos.</string>
+    <string name="secure_folder_restart_needed">Ajuste guardado, pero no se pudo reiniciar Carpeta Segura. Ciérrala y vuelve a abrirla.</string>
+    <string name="secure_folder_restarted">Ajuste guardado y Carpeta Segura reiniciada. Ábrela para comprobar la creación.</string>
 </resources>

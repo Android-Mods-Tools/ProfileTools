@@ -53,4 +53,18 @@
     <string name="guard_status_missing">尚无崩溃保护记录</string>
     <string name="guard_status_unreadable">无法读取崩溃保护记录</string>
     <string name="guard_status_invalid">崩溃保护记录无效</string>
+    <string name="secure_folder_title">安全文件夹</string>
+    <string name="secure_folder_body">允许 Samsung 安全文件夹通过设备所有者检查。请在 Vector 中将安全文件夹加入 Profile Tools 的作用域。</string>
+    <string name="secure_folder_warning_title">安全文件夹数据可能丢失</string>
+    <string name="secure_folder_warning">Knox 仍可能拒绝创建，或在策略重新应用时删除文件夹。请备份现有数据。</string>
+    <string name="secure_folder_open">打开安全文件夹</string>
+    <string name="secure_folder_unavailable">无法打开安全文件夹。</string>
+    <string name="secure_folder_saved">设置已保存。请重新打开安全文件夹检查。</string>
+    <string name="secure_folder_sync_pending">已保存在设备上，等待 Vector 同步。</string>
+    <string name="secure_folder_vector_missing">Vector 未连接。请启用 Profile Tools 及安全文件夹作用域。</string>
+    <string name="secure_folder_status_on">已启用允许。请打开安全文件夹进行创建。</string>
+    <string name="secure_folder_status_off">Samsung 预先检查正常启用。</string>
+    <string name="secure_folder_status_created">安全文件夹已创建。为保护数据，恢复操作已禁用。</string>
+    <string name="secure_folder_restart_needed">设置已保存，但无法重新启动安全文件夹。请关闭后重新打开。</string>
+    <string name="secure_folder_restarted">设置已保存，安全文件夹已重新启动。请打开并检查是否可创建。</string>
 </resources>

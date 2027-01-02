@@ -54,4 +54,18 @@
     <string name="guard_status_missing">Запись защиты от сбоев пока отсутствует</string>
     <string name="guard_status_unreadable">Не удалось прочитать запись защиты от сбоев</string>
     <string name="guard_status_invalid">Повреждённая запись защиты от сбоев</string>
+    <string name="secure_folder_title">Защищённая папка</string>
+    <string name="secure_folder_body">Разрешает приложению Samsung пройти проверку владельца устройства. Добавьте папку в область Profile Tools в Vector.</string>
+    <string name="secure_folder_warning_title">Данные папки могут быть потеряны</string>
+    <string name="secure_folder_warning">Knox всё ещё может запретить создание или удалить папку при повторном применении политики. Сохраните данные.</string>
+    <string name="secure_folder_open">Открыть Защищённую папку</string>
+    <string name="secure_folder_unavailable">Не удалось открыть Защищённую папку.</string>
+    <string name="secure_folder_saved">Настройка сохранена. Откройте папку снова для проверки.</string>
+    <string name="secure_folder_sync_pending">Сохранено на устройстве; ожидание Vector.</string>
+    <string name="secure_folder_vector_missing">Vector не подключён. Включите Profile Tools и область Защищённой папки.</string>
+    <string name="secure_folder_status_on">Разрешение включено. Откройте Защищённую папку, чтобы создать её.</string>
+    <string name="secure_folder_status_off">Проверка Samsung работает обычно.</string>
+    <string name="secure_folder_status_created">Защищённая папка создана. Восстановление отключено для защиты данных.</string>
+    <string name="secure_folder_restart_needed">Настройка сохранена, но папку не удалось перезапустить. Закройте и откройте её снова.</string>
+    <string name="secure_folder_restarted">Настройка сохранена, папка перезапущена. Откройте её и проверьте создание.</string>
 </resources>

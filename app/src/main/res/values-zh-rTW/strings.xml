@@ -54,4 +54,18 @@
     <string name="guard_status_missing">尚無當機保護紀錄</string>
     <string name="guard_status_unreadable">無法讀取當機保護紀錄</string>
     <string name="guard_status_invalid">當機保護紀錄無效</string>
+    <string name="secure_folder_title">安全資料夾</string>
+    <string name="secure_folder_body">允許 Samsung 安全資料夾通過裝置擁有者檢查。請在 Vector 中將安全資料夾加入 Profile Tools 的作用範圍。</string>
+    <string name="secure_folder_warning_title">安全資料夾資料可能遺失</string>
+    <string name="secure_folder_warning">Knox 仍可能拒絕建立，或在政策重新套用時刪除資料夾。請備份現有資料。</string>
+    <string name="secure_folder_open">開啟安全資料夾</string>
+    <string name="secure_folder_unavailable">無法開啟安全資料夾。</string>
+    <string name="secure_folder_saved">設定已儲存。請重新開啟安全資料夾確認。</string>
+    <string name="secure_folder_sync_pending">已儲存在裝置上，等待 Vector 同步。</string>
+    <string name="secure_folder_vector_missing">Vector 未連線。請啟用 Profile Tools 及安全資料夾作用範圍。</string>
+    <string name="secure_folder_status_on">已啟用允許。請開啟安全資料夾進行建立。</string>
+    <string name="secure_folder_status_off">Samsung 預先檢查維持正常。</string>
+    <string name="secure_folder_status_created">安全資料夾已建立。為保護資料，還原操作已停用。</string>
+    <string name="secure_folder_restart_needed">設定已儲存，但無法重新啟動安全資料夾。請關閉後重新開啟。</string>
+    <string name="secure_folder_restarted">設定已儲存，安全資料夾已重新啟動。請開啟並確認是否可建立。</string>
 </resources>

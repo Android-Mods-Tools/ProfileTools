@@ -11,6 +11,10 @@ Pada perangkat yang menjadikan Dhizuku sebagai Device Owner untuk pengguna utama
 
 Diperlukan perangkat `arm64-v8a` dengan Android 15 (API 35) atau lebih baru serta akses root. Anda dapat memasang atau memperbarui Profile Tools menggunakan APK bertanda tangan dari [GitHub Releases](https://github.com/Android-Mods-Tools/ProfileTools/releases) atau melalui [Android Mods Manager](https://github.com/Android-Mods-Tools/AndroidModsManager).
 
+## Folder Aman di Samsung
+
+Di Samsung, Profile Tools menampilkan Folder Aman sebagai pengganti Ruang pribadi. Aktifkan Profile Tools di Vector dan tambahkan **Folder Aman** ke cakupannya. Ketuk **Izinkan** di Profile Tools; proses Folder Aman akan dimulai ulang. Lalu buka Folder Aman dan selesaikan pengaturannya. Status **Folder Aman dibuat** menunjukkan bahwa folder sudah ada di perangkat. Simpan cadangan data penting.
+
 ## Cara penggunaan
 
 **Jangan simpan data penting di Ruang pribadi.** Jika Android menerapkan kembali pembatasan pada tahap awal boot, Ruang pribadi beserta datanya dapat terhapus sebelum akses root tersedia. Untuk melindungi data tersebut, tombol **Pulihkan** tidak tersedia untuk Ruang pribadi selama ruang tersebut masih ada.

@@ -4,6 +4,7 @@ import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.content.SharedPreferences
 import java.util.concurrent.Executors
 
@@ -13,6 +14,7 @@ internal class ProfileState internal constructor(
     private val scheduleRecoveryJob: () -> Boolean,
     private val setOemOverride: (Boolean) -> Boolean,
     private val needsOemOverride: () -> Boolean = { false },
+    private val privateSpaceSupported: () -> Boolean = { true },
     private val runRoot: (String, Long, CommandCancellation) -> Result,
 ) {
     constructor(app: ProfileToolsApp) : this(
@@ -21,6 +23,7 @@ internal class ProfileState internal constructor(
         scheduleRecoveryJob = { enqueueRecovery(app) },
         setOemOverride = app::setOemOverride,
         needsOemOverride = { app.oemResourceId != 0 },
+        privateSpaceSupported = { !Build.MANUFACTURER.equals("samsung", ignoreCase = true) },
         runRoot = { action, deadline, cancellation -> RootCommand.execute(app, action, deadline, cancellation) },
     )
 
@@ -58,6 +61,7 @@ internal class ProfileState internal constructor(
         if (action == "status" || action == "resume") return readState(action == "resume", deadlineMs)
         val key = action.substringBefore('_')
         require(key in keys && action in listOf("${key}_enable", "${key}_restore"))
+        require(key != "private" || privateSpaceSupported())
         val enable = action.endsWith("_enable")
         val cancellation = CommandCancellation()
         if (!retrySaves()) return Result(emptyMap(), "save")
@@ -92,6 +96,7 @@ internal class ProfileState internal constructor(
         if (result.error != null) return result
         val errors = mutableMapOf<String, String>()
         for (key in keys) {
+            if (key == "private" && !privateSpaceSupported()) continue
             if (cancellation.isStopped) return Result(emptyMap(), "cancelled", errors)
             val requested = prefs.getBoolean(key, false)
             val fields = result.fields
@@ -127,12 +132,13 @@ internal class ProfileState internal constructor(
     fun wantsPrivate() = prefs.getBoolean("private", false)
 
     @Synchronized
-    fun hasRequestedProfiles() = pendingSaves.isNotEmpty() || prefs.getBoolean(OEM_PENDING, false) ||
-        keys.any { prefs.getBoolean(it, false) }
+    fun hasRequestedProfiles() = pendingSaves.isNotEmpty() ||
+        (privateSpaceSupported() && prefs.getBoolean(OEM_PENDING, false)) ||
+        keys.any { (it != "private" || privateSpaceSupported()) && prefs.getBoolean(it, false) }
 
     fun syncOnConnection(write: (Boolean) -> Boolean): String? {
         if (!retrySaves()) return "save"
-        return syncOem(wantsPrivate(), write)
+        return syncOem(privateSpaceSupported() && wantsPrivate(), write)
     }
 
     private fun syncOem(enabled: Boolean, write: (Boolean) -> Boolean = setOemOverride): String? {

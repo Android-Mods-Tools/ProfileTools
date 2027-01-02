@@ -11,6 +11,10 @@ Profile Tools, birincil kullanıcının Device Owner’ı Dhizuku olan cihazlard
 
 Android 15 (API 35) veya üzerini çalıştıran `arm64-v8a` bir cihaz ve root erişimi gerektirir. Profile Tools’u [GitHub Releases](https://github.com/Android-Mods-Tools/ProfileTools/releases) üzerindeki imzalı APK dosyasından veya [Android Mods Manager](https://github.com/Android-Mods-Tools/AndroidModsManager) üzerinden yükleyip güncelleyebilirsiniz.
 
+## Samsung Güvenli Klasör
+
+Samsung cihazlarda özel alan yerine Güvenli Klasör gösterilir. Vector içinde Profile Tools’u etkinleştirin ve **Güvenli Klasör** uygulamasını kapsama ekleyin. Profile Tools’ta **İzin ver** düğmesine basın; Güvenli Klasör işlemi yeniden başlatılır. Ardından klasörü açıp kurulumu tamamlayın. **Güvenli Klasör oluşturuldu** durumu klasörün cihazda bulunduğunu gösterir. Önemli verileri yedekleyin.
+
 ## Kullanım
 
 **Özel alana önemli veriler kaydetmeyin.** Android, önyüklemenin erken aşamasında kısıtlamayı yeniden uygularsa root erişimi kullanılabilir hâle gelmeden önce özel alanı ve içindeki verileri silebilir. Bu verileri korumak için, özel alan mevcut olduğu sürece bu öğe için **Geri yükle** seçeneği kullanılamaz.

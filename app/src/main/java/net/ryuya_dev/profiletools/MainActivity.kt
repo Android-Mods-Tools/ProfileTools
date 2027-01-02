@@ -3,6 +3,7 @@ package net.ryuya_dev.profiletools
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
+import android.os.Build
 import android.os.UserManager
 import android.provider.Settings
 import android.view.Gravity
@@ -33,6 +34,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var feedback: TextView
     private lateinit var refresh: MaterialButton
     private lateinit var guardStatus: TextView
+    private val samsungDevice = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+    private var secureFolderStatus: TextView? = null
+    private var secureFolderEnable: MaterialButton? = null
+    private var secureFolderRestore: MaterialButton? = null
+    private var secureFolderBusy = false
     private var state = emptyMap<String, String>()
     private var remoteResetEpoch = 0L
     private var primaryUser = false
@@ -78,7 +84,8 @@ class MainActivity : AppCompatActivity() {
         }
         refresh = button(summaryBody, R.string.refresh, primary = true) { runAction("status") }
         section(content, "work", R.string.work_title, R.string.work_body)
-        section(content, "private", R.string.private_title, R.string.private_warning)
+        if (samsungDevice) secureFolderSection(content)
+        else section(content, "private", R.string.private_title, R.string.private_warning)
         section(content, "regular", R.string.regular_title, R.string.regular_body)
         crashGuardSection(content)
         content.addView(LicenseDocuments.button(this))
@@ -128,6 +135,83 @@ class MainActivity : AppCompatActivity() {
             "private" -> button(body, R.string.open_security) { openSettings(Settings.ACTION_SECURITY_SETTINGS) }
             "regular" -> button(body, R.string.open_users) { openSettings("android.settings.USER_SETTINGS") }
         }
+    }
+
+    private fun secureFolderSection(parent: LinearLayout) {
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(16), 0, dp(12))
+        }
+        parent.addView(body, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        label(body, R.string.secure_folder_title, MaterialR.style.TextAppearance_Material3_TitleMedium,
+            androidx.appcompat.R.attr.colorPrimary, heading = true)
+        label(body, R.string.secure_folder_body, MaterialR.style.TextAppearance_Material3_BodyMedium,
+            MaterialR.attr.colorOnSurfaceVariant)
+        secureFolderStatus = label(body, R.string.unknown, MaterialR.style.TextAppearance_Material3_BodyLarge,
+            MaterialR.attr.colorOnSurface).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            setPadding(0, dp(8), 0, dp(4))
+        }
+        secureFolderEnable = button(body, R.string.enable) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.secure_folder_warning_title)
+                .setMessage(R.string.secure_folder_warning)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.private_enable_confirm) { _, _ -> setSecureFolderAllowed(true) }
+                .show()
+        }
+        secureFolderRestore = button(body, R.string.restore) { setSecureFolderAllowed(false) }
+        button(body, R.string.secure_folder_open) {
+            try {
+                startActivity(Intent().setClassName("com.samsung.knox.securefolder",
+                    "com.samsung.knox.securefolder.presentation.switcher.view.SecureFolderShortcutActivity"))
+            } catch (_: ActivityNotFoundException) {
+                Snackbar.make(feedback, R.string.secure_folder_unavailable, Snackbar.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun setSecureFolderAllowed(allowed: Boolean) {
+        if (!primaryUser || secureFolderBusy) return
+        secureFolderBusy = true
+        renderSecureFolder()
+        val owner = WeakReference(this)
+        val app = application as ProfileToolsApp
+        ProfileState.commands.execute {
+            val update = app.setSecureFolderOverride(allowed)
+            app.mainExecutor.execute {
+                val activity = owner.get()
+                if (activity != null && !activity.isDestroyed && !activity.isFinishing) {
+                    activity.secureFolderBusy = false
+                    activity.renderSecureFolder()
+                    val message = when {
+                        !update.saved -> R.string.error_save
+                        !update.synced -> R.string.secure_folder_sync_pending
+                        !update.restarted -> R.string.secure_folder_restart_needed
+                        else -> R.string.secure_folder_restarted
+                    }
+                    Snackbar.make(activity.feedback, message, Snackbar.LENGTH_LONG).show()
+                    activity.runAction("status")
+                }
+            }
+        }
+    }
+
+    private fun renderSecureFolder() {
+        val app = application as ProfileToolsApp
+        val allowed = app.secureFolderRequested()
+        secureFolderStatus?.setText(when {
+            secureFolderBusy -> R.string.working
+            state["secure_folder_exists"] == "true" -> R.string.secure_folder_status_created
+            !app.secureFolderConnected() -> R.string.secure_folder_vector_missing
+            !app.secureFolderSynced() -> R.string.secure_folder_sync_pending
+            allowed -> R.string.secure_folder_status_on
+            else -> R.string.secure_folder_status_off
+        })
+        secureFolderEnable?.isEnabled = primaryUser && !secureFolderBusy && !allowed
+        secureFolderRestore?.visibility = if (allowed) View.VISIBLE else View.GONE
+        secureFolderRestore?.isEnabled = primaryUser && !secureFolderBusy &&
+            state["secure_folder_exists"] != "true"
     }
 
     /** クラッシュ保護の状態表示と解除セクションを追加する。 */
@@ -246,6 +330,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun render() {
+        if (samsungDevice) renderSecureFolder()
         refresh.isEnabled = primaryUser && !refreshing && pendingSections.isEmpty()
         sections.forEach { section ->
             val value = state[section.key]

@@ -11,6 +11,10 @@ Profile Tools는 기본 사용자의 Device Owner가 Dhizuku로 설정된 기기
 
 Android 15(API 35) 이상을 실행하는 `arm64-v8a` 기기와 Root 권한이 필요합니다. [GitHub Releases](https://github.com/Android-Mods-Tools/ProfileTools/releases)의 서명된 APK 또는 [Android Mods Manager](https://github.com/Android-Mods-Tools/AndroidModsManager)를 통해 설치 및 업데이트할 수 있습니다.
 
+## Samsung 보안 폴더
+
+Samsung 기기에서는 비공개 공간 대신 보안 폴더 항목이 표시됩니다. Vector에서 Profile Tools를 활성화하고 **보안 폴더**를 적용 대상에 추가하세요. Profile Tools에서 **허용**을 누르면 보안 폴더 프로세스가 다시 시작됩니다. 이후 보안 폴더를 열어 설정을 완료하세요. **보안 폴더가 생성되었습니다** 상태는 실제 생성 여부를 나타냅니다. 중요한 데이터는 백업하세요.
+
 ## 사용 방법
 
 **비공개 공간에는 중요한 데이터를 저장하지 마세요.** 부팅 직후 Android가 제한을 다시 적용하면 Root 권한을 사용할 수 있게 되기 전에 비공개 공간과 해당 데이터가 삭제될 수 있습니다. 기존 데이터를 보호하기 위해 비공개 공간이 존재하는 동안에는 해당 항목의 **원래대로** 기능을 사용할 수 없습니다.

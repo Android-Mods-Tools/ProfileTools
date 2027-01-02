@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 internal const val OEM_PRIVATE_BOOLEAN = "zz_moto_config_private_space_enabled"
 internal const val OVERRIDE_FILE = "private-space-oem"
+internal const val SECURE_FOLDER_OVERRIDE_FILE = "secure-folder-allow"
 
 /** 保存失敗後も同じ接続のキャッシュに残る値を、確定済みの世代から除外する。 */
 internal class GuardEpochTracker {
@@ -49,9 +50,11 @@ internal class GuardEpochTracker {
 }
 
 class ProfileToolsApp : Application() {
+    internal data class SecureFolderUpdate(val saved: Boolean, val synced: Boolean, val restarted: Boolean)
     internal val profiles by lazy { ProfileState(this) }
     internal val oemResourceId by lazy { DexKitScanner.requiredOemResource() }
     private val service = AtomicReference<XposedService?>()
+    @Volatile private var secureFolderSynced = false
     private val epochs = GuardEpochTracker()
     private val scanner = Executors.newSingleThreadExecutor()
     internal val lastKnownResetEpoch get() = epochs.confirmed
@@ -81,13 +84,17 @@ class ProfileToolsApp : Application() {
                             }
                         }
                     }
+                    syncSecureFolderOverride(bound, generation)
                     readGuardResetEpoch()
                 }
             }
 
             override fun onServiceDied(dead: XposedService) {
                 synchronized(epochs) {
-                    if (service.compareAndSet(dead, null)) epochs.reconnect()
+                    if (service.compareAndSet(dead, null)) {
+                        secureFolderSynced = false
+                        epochs.reconnect()
+                    }
                 }
             }
         })
@@ -114,6 +121,36 @@ class ProfileToolsApp : Application() {
             }
             isCurrent(bound, generation)
         }.getOrDefault(false)
+    }
+
+    internal fun secureFolderRequested(): Boolean =
+        getSharedPreferences("secure_folder", MODE_PRIVATE).getBoolean("allow", false)
+
+    internal fun secureFolderConnected(): Boolean = service.get() != null
+    internal fun secureFolderSynced(): Boolean = secureFolderSynced
+
+    /** ローカル保存後に Vector へ同期する。接続が戻れば再同期する。 */
+    internal fun setSecureFolderOverride(enabled: Boolean): SecureFolderUpdate {
+        val saved = getSharedPreferences("secure_folder", MODE_PRIVATE)
+            .edit().putBoolean("allow", enabled).commit()
+        if (!saved) return SecureFolderUpdate(false, false, false)
+        val (bound, generation) = connection() ?: return SecureFolderUpdate(true, false, false)
+        if (!syncSecureFolderOverride(bound, generation)) return SecureFolderUpdate(true, false, false)
+        val refreshed = RootCommand.execute(this, "secure_folder_refresh",
+            SystemClock.elapsedRealtime() + 30_000L, CommandCancellation())
+        // operation_done 後の状態取得だけが失敗しても、プロセス再起動は完了している。
+        return SecureFolderUpdate(true, true, refreshed.error == null)
+    }
+
+    private fun syncSecureFolderOverride(bound: XposedService, generation: Long): Boolean {
+        if (!isCurrent(bound, generation)) return false
+        val synced = runCatching {
+            ParcelFileDescriptor.AutoCloseOutputStream(bound.openRemoteFile(SECURE_FOLDER_OVERRIDE_FILE))
+                .use { it.write(if (secureFolderRequested()) 1 else 0) }
+            isCurrent(bound, generation)
+        }.getOrDefault(false)
+        secureFolderSynced = synced
+        return synced
     }
 
     internal fun readGuardResetEpoch(): Long {

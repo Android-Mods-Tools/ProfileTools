@@ -53,4 +53,18 @@
     <string name="guard_status_missing">クラッシュ保護の記録はまだありません</string>
     <string name="guard_status_unreadable">クラッシュ保護の記録を読み取れません</string>
     <string name="guard_status_invalid">クラッシュ保護の記録が破損しています</string>
+    <string name="secure_folder_title">セキュリティフォルダ</string>
+    <string name="secure_folder_body">Samsungのセキュリティフォルダで、Device Ownerなどの作成前チェックを通します。VectorでProfile Toolsの対象にセキュリティフォルダを追加してください。</string>
+    <string name="secure_folder_warning_title">セキュリティフォルダのデータ消失に注意</string>
+    <string name="secure_folder_warning">Knox側が作成を拒否したり、制限の再適用でフォルダが削除されたりする可能性があります。既存データをバックアップしてから続けてください。</string>
+    <string name="secure_folder_open">セキュリティフォルダを開く</string>
+    <string name="secure_folder_unavailable">セキュリティフォルダを開けませんでした。</string>
+    <string name="secure_folder_saved">設定を保存しました。セキュリティフォルダを開き直して確認してください。</string>
+    <string name="secure_folder_sync_pending">端末内に保存しました。Vectorへの同期を待っています。</string>
+    <string name="secure_folder_vector_missing">Vectorに接続できません。Profile Toolsを有効にしてセキュリティフォルダを対象に追加してください。</string>
+    <string name="secure_folder_status_on">許可は有効です。セキュリティフォルダを開いて作成してください。</string>
+    <string name="secure_folder_status_off">Samsungアプリの作成前チェックは通常どおりです。</string>
+    <string name="secure_folder_status_created">セキュリティフォルダ作成済み。データ保護のため元に戻す操作は無効です。</string>
+    <string name="secure_folder_restart_needed">設定は保存しましたが、セキュリティフォルダを再起動できませんでした。アプリを閉じて開き直してください。</string>
+    <string name="secure_folder_restarted">設定を保存し、セキュリティフォルダを再起動しました。開いて作成可否を確認してください。</string>
 </resources>
