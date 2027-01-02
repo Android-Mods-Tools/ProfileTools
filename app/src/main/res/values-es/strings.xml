@@ -68,4 +68,14 @@
     <string name="secure_folder_status_created">Carpeta Segura creada. Restaurar está desactivado para proteger los datos.</string>
     <string name="secure_folder_restart_needed">Ajuste guardado, pero no se pudo reiniciar Carpeta Segura. Ciérrala y vuelve a abrirla.</string>
     <string name="secure_folder_restarted">Ajuste guardado y Carpeta Segura reiniciada. Ábrela para comprobar la creación.</string>
+    <string name="galaxy_store_title">Galaxy Store</string>
+    <string name="galaxy_store_body">En dispositivos Samsung administrados, One UI 8.5 oculta el icono de Galaxy Store. Esta opción impide que se oculte el acceso. Requiere el ámbito Android System en Vector y root.</string>
+    <string name="galaxy_store_show">Mostrar Galaxy Store</string>
+    <string name="galaxy_store_visible">Galaxy Store está visible.</string>
+    <string name="galaxy_store_hidden">Galaxy Store está oculta.</string>
+    <string name="galaxy_store_missing">Galaxy Store no está instalada para el usuario principal.</string>
+    <string name="galaxy_store_vector_missing">Vector no está conectado. Activa Profile Tools para Android System.</string>
+    <string name="galaxy_store_sync_pending">Guardado; esperando la sincronización con Vector.</string>
+    <string name="galaxy_store_policy_blocked">Sigue oculta. Vuelve a cargar Profile Tools en Vector y prueba de nuevo.</string>
+    <string name="galaxy_store_applied">Configuración aplicada. Revisa la lista de aplicaciones.</string>
 </resources>

@@ -68,4 +68,14 @@
     <string name="secure_folder_status_created">Защищённая папка создана. Восстановление отключено для защиты данных.</string>
     <string name="secure_folder_restart_needed">Настройка сохранена, но папку не удалось перезапустить. Закройте и откройте её снова.</string>
     <string name="secure_folder_restarted">Настройка сохранена, папка перезапущена. Откройте её и проверьте создание.</string>
+    <string name="galaxy_store_title">Galaxy Store</string>
+    <string name="galaxy_store_body">На управляемых устройствах Samsung One UI 8.5 скрывает значок Galaxy Store. Этот параметр предотвращает скрытие точки запуска. Требуются область Android System в Vector и root.</string>
+    <string name="galaxy_store_show">Показать Galaxy Store</string>
+    <string name="galaxy_store_visible">Galaxy Store отображается.</string>
+    <string name="galaxy_store_hidden">Galaxy Store скрыт.</string>
+    <string name="galaxy_store_missing">Galaxy Store не установлен для основного пользователя.</string>
+    <string name="galaxy_store_vector_missing">Vector не подключён. Включите Profile Tools для Android System.</string>
+    <string name="galaxy_store_sync_pending">Сохранено; ожидание синхронизации с Vector.</string>
+    <string name="galaxy_store_policy_blocked">Всё ещё скрыт. Перезагрузите Profile Tools в Vector и повторите попытку.</string>
+    <string name="galaxy_store_applied">Настройка применена. Проверьте список приложений.</string>
 </resources>

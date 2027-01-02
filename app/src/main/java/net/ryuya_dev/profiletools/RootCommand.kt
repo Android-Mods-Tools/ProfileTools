@@ -148,6 +148,8 @@ internal object RootCommand {
         if (fields["switch"] !in setOf("0", "1", "null")) return false
         if ("private_oem" in fields && fields["private_oem"]?.toBooleanStrictOrNull() == null) return false
         if ("secure_folder_exists" in fields && fields["secure_folder_exists"]?.toBooleanStrictOrNull() == null) return false
+        if ("galaxy_store_installed" in fields && fields["galaxy_store_installed"]?.toBooleanStrictOrNull() == null) return false
+        if ("galaxy_store_visible" in fields && fields["galaxy_store_visible"]?.toBooleanStrictOrNull() == null) return false
         val max = fields["max"] ?: return false
         return max.all { it in '0'..'9' } && max.toIntOrNull()?.let { it > 0 } == true
     }

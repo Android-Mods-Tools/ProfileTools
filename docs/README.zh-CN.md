@@ -51,6 +51,10 @@ Samsung 设备会显示安全文件夹，而不显示 Android 隐私空间。请
 
 本项目采用 [MIT License](../LICENSE) 开源。应用使用 Material 3 设计，在受支持的设备上自动启用 Dynamic Color。点击**开源许可**即可全屏查看应用与开源库的许可证并复制全文。
 
+### 三星设备上的 Galaxy Store 消失时
+
+在 One UI 8.5 或更新版本中，设置 Device Owner 后可能会隐藏 Galaxy Store 图标。请在 Vector 中将 **Android System** 加入 Profile Tools 的作用域并重新加载模块，然后在 Profile Tools 中点按**显示 Galaxy Store**，确认状态变为已显示。此功能仅针对启动图标；Knox 仍可能单独限制应用内访问。
+
 ## 支持开发
 
 如果这个项目对你有帮助，欢迎通过 [GitHub Sponsors](https://github.com/sponsors/ryuya0124) 支持我的开发工作。

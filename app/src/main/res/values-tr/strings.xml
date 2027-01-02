@@ -68,4 +68,14 @@
     <string name="secure_folder_status_created">Güvenli Klasör oluşturuldu. Verileri korumak için geri alma devre dışı.</string>
     <string name="secure_folder_restart_needed">Ayar kaydedildi ancak Güvenli Klasör yeniden başlatılamadı. Kapatıp tekrar açın.</string>
     <string name="secure_folder_restarted">Ayar kaydedildi ve Güvenli Klasör yeniden başlatıldı. Oluşturmayı kontrol etmek için açın.</string>
+    <string name="galaxy_store_title">Galaxy Store</string>
+    <string name="galaxy_store_body">Yönetilen Samsung cihazlarda One UI 8.5, Galaxy Store simgesini gizler. Bu seçenek başlatıcının gizlenmesini önler. Vector içinde Android System kapsamı ve root gerekir.</string>
+    <string name="galaxy_store_show">Galaxy Store\'u göster</string>
+    <string name="galaxy_store_visible">Galaxy Store görünür.</string>
+    <string name="galaxy_store_hidden">Galaxy Store gizli.</string>
+    <string name="galaxy_store_missing">Galaxy Store birincil kullanıcı için yüklü değil.</string>
+    <string name="galaxy_store_vector_missing">Vector bağlı değil. Android System kapsamında Profile Tools\'u etkinleştirin.</string>
+    <string name="galaxy_store_sync_pending">Kaydedildi; Vector ile eşitleme bekleniyor.</string>
+    <string name="galaxy_store_policy_blocked">Hâlâ gizli. Vector\'da Profile Tools\'u yeniden yükleyip tekrar deneyin.</string>
+    <string name="galaxy_store_applied">Ayar uygulandı. Uygulama listesini kontrol edin.</string>
 </resources>

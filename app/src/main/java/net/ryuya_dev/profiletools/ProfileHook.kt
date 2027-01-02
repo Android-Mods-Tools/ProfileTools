@@ -2,6 +2,7 @@ package net.ryuya_dev.profiletools
 
 import android.content.res.Resources
 import android.app.Application
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -128,6 +129,9 @@ class ProfileHook : XposedModule() {
         }
 
     private fun installActive(loader: ClassLoader): Boolean {
+        if (Build.MANUFACTURER.equals("samsung", ignoreCase = true)) {
+            return installGalaxyStoreHook(loader)
+        }
         val resourceId = DexKitScanner.requiredOemResource()
         if (resourceId == 0) return true
         val prefs = runCatching { getRemotePreferences(DexKitScanner.PREFS_GROUP) }.getOrNull()
@@ -180,6 +184,51 @@ class ProfileHook : XposedModule() {
             false
         }
     }
+
+    /** Knox の Galaxy Store 起動口だけを対象にする。他の企業ポリシーは変更しない。 */
+    private fun installGalaxyStoreHook(loader: ClassLoader): Boolean {
+        val method = runCatching {
+            loader.loadClass("com.samsung.android.knox.property.KnoxPropertyManager")
+                .getDeclaredMethod("setStoreEntryPointsVisible",
+                    Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType)
+        }.getOrNull() ?: return true // 対象のKnox実装がない版では何もしない。
+        if (method.returnType != Void.TYPE) return true
+        val prefs = runCatching { getRemotePreferences(DexKitScanner.PREFS_GROUP) }.getOrNull()
+        val epoch = runCatching { prefs?.getLong(CrashGuard.GUARD_RESET_EPOCH_KEY, 0L) ?: 0L }.getOrDefault(0L)
+        val attempt = CrashGuard.beginAttempt(resetEpoch = epoch) ?: return false
+        val tx = HookTransaction { error -> Log.w(TAG, "Galaxy Store hook rollback failed", error) }
+        return try {
+            tx.addHook(
+                hook(method).setId("galaxy-store-visibility")
+                    .setExceptionMode(ExceptionMode.PROTECTIVE)
+                    .intercept { chain ->
+                        if (hotReloadGate.isRetired) chain.proceed()
+                        else hotReloadGate.invoke(chain) {
+                            val hidingPrimaryStore = chain.getArg(0) == 0 && chain.getArg(1) == false
+                            if (hidingPrimaryStore && galaxyStoreOverrideEnabled()) null
+                            else chain.proceed()
+                        }
+                    },
+            )
+            tx.addCleanup(
+                healthTimer.scheduleSystemHealthy(
+                    maxDelayMs = TimeUnit.SECONDS.toMillis(HEALTHY_DELAY_SECONDS),
+                ) { CrashGuard.markHealthy(attempt) },
+            )
+            tx.commit()
+            true
+        } catch (error: Throwable) {
+            tx.rollback()
+            Log.w(TAG, "Galaxy Store policy contract unavailable", error)
+            false
+        }
+    }
+
+    private fun galaxyStoreOverrideEnabled(): Boolean = runCatching {
+        ParcelFileDescriptor.AutoCloseInputStream(openRemoteFile(GALAXY_STORE_OVERRIDE_FILE))
+            .use { it.read() == 1 }
+    }.getOrDefault(false)
 
     companion object {
         private const val TAG = "ProfileTools"

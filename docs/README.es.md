@@ -51,6 +51,10 @@ El APK de lanzamiento solo admite `arm64-v8a` e incluye únicamente los 10 idiom
 
 Profile Tools se distribuye bajo la [MIT License](../LICENSE). La aplicación utiliza Material 3 y aplica Dynamic Color automáticamente en dispositivos compatibles. Toca **Licencias de código abierto** para ver las licencias de la aplicación y de las bibliotecas a pantalla completa y copiar su texto.
 
+### Galaxy Store desapareció en Samsung
+
+En One UI 8.5 o posterior, el icono de Galaxy Store puede ocultarse después de configurar un Device Owner. Añade **Android System** al ámbito de Profile Tools en Vector y vuelve a cargar el módulo. Después pulsa **Mostrar Galaxy Store** en Profile Tools y comprueba el estado. Esta opción controla el icono de inicio; Knox puede limitar el acceso dentro de la aplicación por separado.
+
 ## Apoya el desarrollo
 
 Si este proyecto te resulta útil, puedes apoyar mi trabajo a través de [GitHub Sponsors](https://github.com/sponsors/ryuya0124).

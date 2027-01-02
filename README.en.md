@@ -14,6 +14,7 @@ Profile Tools lets you use profile and user creation options hidden by device re
 | Work profile | Supported Android devices | Island, Shelter, or another profile app |
 | Private Space | Supported non-Samsung devices | Android Settings |
 | Secure Folder | Samsung devices | Samsung Secure Folder |
+| Galaxy Store visibility | Samsung devices on One UI 8.5+ | Profile Tools' Galaxy Store section |
 | Additional users | Supported Android devices | Android Settings |
 
 ## Requirements
@@ -21,7 +22,7 @@ Profile Tools lets you use profile and user creation options hidden by device re
 - An ARM64 device running Android 15 or later
 - Dhizuku as Device Owner for the primary user
 - Root access granted to Profile Tools
-- Vector with libxposed API 102 support for Samsung Secure Folder or a firmware-level Private Space restriction
+- Vector with libxposed API 102 support for Samsung Secure Folder, Galaxy Store, or a firmware-level Private Space restriction
 
 Download the signed APK from [GitHub Releases](https://github.com/Android-Mods-Tools/ProfileTools/releases), or install and update through [Android Mods Manager](https://github.com/Android-Mods-Tools/AndroidModsManager).
 
@@ -40,6 +41,12 @@ Download the signed APK from [GitHub Releases](https://github.com/Android-Mods-T
 If Secure Folder initially says its installation is restricted by security policy, check the Vector scope, then close and reopen Secure Folder. A running app process does not receive a newly added Vector hook.
 
 On Samsung devices, Profile Tools hides Android's Private Space section. The Secure Folder option changes checks inside the Secure Folder app before creation; it does not remove every Samsung Knox restriction.
+
+### Galaxy Store missing on Samsung
+
+[Samsung documents](https://docs.samsungknox.com/admin/knox-platform-for-enterprise/knox-service-plugin/kbas/kba-1910-galaxy-store-app-not-visible-on-managed-devices-running-one-ui-8-5/) that on One UI 8.5 or later, Galaxy Store's launcher icon may be hidden when a Device Owner is set. Add **Android System** to Profile Tools' scope in Vector and reload the module. In Profile Tools, tap **Show Galaxy Store**. The option prevents the launcher entry from being hidden again and enables the icon. Check that the status says it is visible.
+
+This option addresses the launcher icon. Knox may separately restrict access inside Galaxy Store. **Restore** returns the icon to its previous hidden state. If Vector is disconnected or the hook has not loaded yet, the app reports that instead of claiming success.
 
 ### Private Space missing on another device
 

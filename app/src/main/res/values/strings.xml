@@ -67,4 +67,14 @@
     <string name="secure_folder_status_created">Secure Folder created. Restore is disabled while it exists.</string>
     <string name="secure_folder_restart_needed">Setting saved, but Secure Folder could not be restarted. Close it and open it again.</string>
     <string name="secure_folder_restarted">Setting saved and Secure Folder restarted. Open it to check creation.</string>
+    <string name="galaxy_store_title">Galaxy Store</string>
+    <string name="galaxy_store_body">On managed Samsung devices, One UI 8.5 hides the Galaxy Store icon. This option keeps its launcher visible. Vector must load Profile Tools into Android System; root is required.</string>
+    <string name="galaxy_store_show">Show Galaxy Store</string>
+    <string name="galaxy_store_visible">Galaxy Store is visible.</string>
+    <string name="galaxy_store_hidden">Galaxy Store is hidden.</string>
+    <string name="galaxy_store_missing">Galaxy Store is not installed for the primary user.</string>
+    <string name="galaxy_store_vector_missing">Vector is disconnected. Enable Profile Tools for Android System.</string>
+    <string name="galaxy_store_sync_pending">Saved; waiting to sync with Vector.</string>
+    <string name="galaxy_store_policy_blocked">Still hidden. Reload Profile Tools in Vector, then tap Show again.</string>
+    <string name="galaxy_store_applied">Setting applied. Check the launcher.</string>
 </resources>

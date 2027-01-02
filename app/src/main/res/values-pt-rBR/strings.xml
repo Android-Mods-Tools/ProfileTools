@@ -68,4 +68,14 @@
     <string name="secure_folder_status_created">Pasta Segura criada. A restauração está desativada para proteger os dados.</string>
     <string name="secure_folder_restart_needed">Configuração salva, mas não foi possível reiniciar a Pasta Segura. Feche e abra novamente.</string>
     <string name="secure_folder_restarted">Configuração salva e Pasta Segura reiniciada. Abra para verificar a criação.</string>
+    <string name="galaxy_store_title">Galaxy Store</string>
+    <string name="galaxy_store_body">Em dispositivos Samsung gerenciados, o One UI 8.5 oculta o ícone da Galaxy Store. Esta opção impede que o acesso seja ocultado. Exige o escopo Android System no Vector e root.</string>
+    <string name="galaxy_store_show">Mostrar Galaxy Store</string>
+    <string name="galaxy_store_visible">A Galaxy Store está visível.</string>
+    <string name="galaxy_store_hidden">A Galaxy Store está oculta.</string>
+    <string name="galaxy_store_missing">A Galaxy Store não está instalada para o usuário principal.</string>
+    <string name="galaxy_store_vector_missing">O Vector está desconectado. Ative o Profile Tools no escopo Android System.</string>
+    <string name="galaxy_store_sync_pending">Salvo; aguardando sincronização com o Vector.</string>
+    <string name="galaxy_store_policy_blocked">Ainda está oculta. Recarregue o Profile Tools no Vector e tente novamente.</string>
+    <string name="galaxy_store_applied">Configuração aplicada. Confira a lista de apps.</string>
 </resources>

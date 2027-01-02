@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicReference
 internal const val OEM_PRIVATE_BOOLEAN = "zz_moto_config_private_space_enabled"
 internal const val OVERRIDE_FILE = "private-space-oem"
 internal const val SECURE_FOLDER_OVERRIDE_FILE = "secure-folder-allow"
+internal const val GALAXY_STORE_OVERRIDE_FILE = "galaxy-store-show"
 
 /** 保存失敗後も同じ接続のキャッシュに残る値を、確定済みの世代から除外する。 */
 internal class GuardEpochTracker {
@@ -55,6 +56,7 @@ class ProfileToolsApp : Application() {
     internal val oemResourceId by lazy { DexKitScanner.requiredOemResource() }
     private val service = AtomicReference<XposedService?>()
     @Volatile private var secureFolderSynced = false
+    @Volatile private var galaxyStoreSynced = false
     private val epochs = GuardEpochTracker()
     private val scanner = Executors.newSingleThreadExecutor()
     internal val lastKnownResetEpoch get() = epochs.confirmed
@@ -85,6 +87,7 @@ class ProfileToolsApp : Application() {
                         }
                     }
                     syncSecureFolderOverride(bound, generation)
+                    syncGalaxyStoreOverride(bound, generation)
                     readGuardResetEpoch()
                 }
             }
@@ -93,6 +96,7 @@ class ProfileToolsApp : Application() {
                 synchronized(epochs) {
                     if (service.compareAndSet(dead, null)) {
                         secureFolderSynced = false
+                        galaxyStoreSynced = false
                         epochs.reconnect()
                     }
                 }
@@ -150,6 +154,37 @@ class ProfileToolsApp : Application() {
             isCurrent(bound, generation)
         }.getOrDefault(false)
         secureFolderSynced = synced
+        return synced
+    }
+
+    internal fun galaxyStoreRequested(): Boolean =
+        getSharedPreferences("galaxy_store", MODE_PRIVATE).getBoolean("show", false)
+
+    internal fun galaxyStoreConnected(): Boolean = service.get() != null
+    internal fun galaxyStoreSynced(): Boolean = galaxyStoreSynced
+
+    internal data class GalaxyStoreUpdate(val saved: Boolean, val synced: Boolean, val applied: Boolean)
+
+    internal fun setGalaxyStoreOverride(show: Boolean): GalaxyStoreUpdate {
+        val saved = getSharedPreferences("galaxy_store", MODE_PRIVATE)
+            .edit().putBoolean("show", show).commit()
+        if (!saved) return GalaxyStoreUpdate(false, false, false)
+        val (bound, generation) = connection() ?: return GalaxyStoreUpdate(true, false, false)
+        if (!syncGalaxyStoreOverride(bound, generation)) return GalaxyStoreUpdate(true, false, false)
+        val action = if (show) "galaxy_store_show" else "galaxy_store_restore"
+        val result = RootCommand.execute(this, action,
+            SystemClock.elapsedRealtime() + 30_000L, CommandCancellation())
+        return GalaxyStoreUpdate(true, true, result.error == null && result.reportError == null)
+    }
+
+    private fun syncGalaxyStoreOverride(bound: XposedService, generation: Long): Boolean {
+        if (!isCurrent(bound, generation)) return false
+        val synced = runCatching {
+            ParcelFileDescriptor.AutoCloseOutputStream(bound.openRemoteFile(GALAXY_STORE_OVERRIDE_FILE))
+                .use { it.write(if (galaxyStoreRequested()) 1 else 0) }
+            isCurrent(bound, generation)
+        }.getOrDefault(false)
+        galaxyStoreSynced = synced
         return synced
     }
 

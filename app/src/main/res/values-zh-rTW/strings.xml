@@ -68,4 +68,14 @@
     <string name="secure_folder_status_created">安全資料夾已建立。為保護資料，還原操作已停用。</string>
     <string name="secure_folder_restart_needed">設定已儲存，但無法重新啟動安全資料夾。請關閉後重新開啟。</string>
     <string name="secure_folder_restarted">設定已儲存，安全資料夾已重新啟動。請開啟並確認是否可建立。</string>
+    <string name="galaxy_store_title">Galaxy Store</string>
+    <string name="galaxy_store_body">在受管理的 Samsung 裝置上，One UI 8.5 會隱藏 Galaxy Store 圖示。此選項可阻止隱藏啟動入口。需要 Vector 的 Android 系統範圍與 root 權限。</string>
+    <string name="galaxy_store_show">顯示 Galaxy Store</string>
+    <string name="galaxy_store_visible">Galaxy Store 已顯示。</string>
+    <string name="galaxy_store_hidden">Galaxy Store 已隱藏。</string>
+    <string name="galaxy_store_missing">主要使用者未安裝 Galaxy Store。</string>
+    <string name="galaxy_store_vector_missing">Vector 未連線。請在 Android 系統範圍啟用 Profile Tools。</string>
+    <string name="galaxy_store_sync_pending">已儲存，正在等待與 Vector 同步。</string>
+    <string name="galaxy_store_policy_blocked">仍然隱藏。請在 Vector 中重新載入 Profile Tools，然後重試。</string>
+    <string name="galaxy_store_applied">設定已套用。請檢查應用程式清單。</string>
 </resources>

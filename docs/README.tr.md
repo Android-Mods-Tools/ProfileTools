@@ -51,6 +51,10 @@ Sürüm APK’sı yalnızca `arm64-v8a` mimarisini destekler ve yalnızca destek
 
 Profile Tools, [MIT License](../LICENSE) altında lisanslanmıştır. Uygulama Material 3 kullanır ve desteklenen cihazlarda Dynamic Color’ı otomatik olarak uygular. **Açık kaynak lisansları** bölümüne dokunarak uygulama ve kitaplık lisanslarını tam ekranda görüntüleyebilir ve lisans metnini kopyalayabilirsiniz.
 
+### Samsung cihazda Galaxy Store kaybolduysa
+
+One UI 8.5 ve sonrasında Device Owner ayarlandığında Galaxy Store simgesi gizlenebilir. Vector'da Profile Tools kapsamına **Android System** ekleyip modülü yeniden yükleyin. Ardından Profile Tools içinde **Galaxy Store'u göster** seçeneğine dokunun ve durumu kontrol edin. Bu seçenek başlatıcı simgesini etkiler; Knox uygulama içi erişimi ayrıca kısıtlayabilir.
+
 ## Geliştirmeye destek olun
 
 Bu projeyi yararlı bulduysanız çalışmalarıma [GitHub Sponsors](https://github.com/sponsors/ryuya0124) üzerinden destek olabilirsiniz.

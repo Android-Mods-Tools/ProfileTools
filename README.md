@@ -14,6 +14,7 @@ Profile Tools は、端末のポリシーで隠れているプロファイルや
 | 仕事用プロファイル | 対応するAndroid端末 | Island・Shelterなど |
 | プライベートスペース | Samsung以外の対応端末 | Androidの設定 |
 | セキュリティフォルダ | Samsung端末 | Samsungのセキュリティフォルダ |
+| Galaxy Storeの表示 | One UI 8.5以降のSamsung端末 | Profile Toolsの「Galaxy Store」 |
 | 追加ユーザー | 対応するAndroid端末 | Androidの設定 |
 
 ## 利用条件
@@ -21,7 +22,7 @@ Profile Tools は、端末のポリシーで隠れているプロファイルや
 - Android 15以降の64ビットARM端末
 - メインユーザーのDevice OwnerがDhizuku
 - アプリに付与できるRoot権限
-- Samsungのセキュリティフォルダ、またはメーカー固有のプライベートスペース制限を扱う場合は、libxposed API 102対応のVector
+- SamsungのセキュリティフォルダやGalaxy Store、またはメーカー固有のプライベートスペース制限を扱う場合は、libxposed API 102対応のVector
 
 [GitHub Releases](https://github.com/Android-Mods-Tools/ProfileTools/releases)から署名済みAPKを入手できます。[Android Mods Manager](https://github.com/Android-Mods-Tools/AndroidModsManager)からのインストール・更新にも対応しています。
 
@@ -40,6 +41,12 @@ Profile Tools は、端末のポリシーで隠れているプロファイルや
 初回に「セキュリティポリシーによって制限されています」と表示された場合は、Vectorの対象アプリを確認し、セキュリティフォルダを閉じて開き直してください。Vectorのフックは、既に起動しているアプリには反映されません。
 
 Samsung端末ではAndroidのプライベートスペース項目を表示しません。このアプリが解除するのはセキュリティフォルダアプリの作成前チェックです。Samsung Knox側のすべての制限を解除するものではありません。
+
+### SamsungのGalaxy Storeが消えた場合
+
+[Samsungの案内](https://docs.samsungknox.com/admin/knox-platform-for-enterprise/knox-service-plugin/kbas/kba-1910-galaxy-store-app-not-visible-on-managed-devices-running-one-ui-8-5/)のとおり、One UI 8.5以降ではDevice Ownerを設定した端末のGalaxy Storeアイコンが自動的に隠れる場合があります。VectorでProfile Toolsの対象に「Androidシステム」を追加し、モジュールを再読み込みしてください。Profile Toolsの「Galaxy Storeを表示」を押すと、Galaxy Storeの起動口が再び隠されるのを防ぎ、アイコンを有効にします。状態欄で「表示されています」と確認してください。
+
+この設定はGalaxy Storeのアイコンを対象とします。Knoxがアプリ内の利用を別に制限する場合があります。「元に戻す」で元の非表示状態に戻せます。Vectorが接続していない場合やフックがまだ読み込まれていない場合は、画面に理由を表示します。
 
 ### 一部の端末でプライベートスペースが見つからない場合
 

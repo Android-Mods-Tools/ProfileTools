@@ -67,4 +67,14 @@
     <string name="secure_folder_status_created">セキュリティフォルダ作成済み。データ保護のため元に戻す操作は無効です。</string>
     <string name="secure_folder_restart_needed">設定は保存しましたが、セキュリティフォルダを再起動できませんでした。アプリを閉じて開き直してください。</string>
     <string name="secure_folder_restarted">設定を保存し、セキュリティフォルダを再起動しました。開いて作成可否を確認してください。</string>
+    <string name="galaxy_store_title">Galaxy Store</string>
+    <string name="galaxy_store_body">管理下のSamsung端末ではOne UI 8.5がGalaxy Storeのアイコンを隠します。この設定で起動口の非表示を防ぎます。Vectorの「Androidシステム」対象とroot権限が必要です。</string>
+    <string name="galaxy_store_show">Galaxy Storeを表示</string>
+    <string name="galaxy_store_visible">Galaxy Storeのアイコンは表示されています。</string>
+    <string name="galaxy_store_hidden">Galaxy Storeのアイコンは非表示です。</string>
+    <string name="galaxy_store_missing">ユーザー0にGalaxy Storeがインストールされていません。</string>
+    <string name="galaxy_store_vector_missing">Vectorに接続できません。Profile Toolsを「Androidシステム」対象にしてください。</string>
+    <string name="galaxy_store_sync_pending">設定を保存しました。Vectorとの同期を待っています。</string>
+    <string name="galaxy_store_policy_blocked">まだ非表示です。VectorでProfile Toolsを再読み込みしてから、再度「表示」を押してください。</string>
+    <string name="galaxy_store_applied">設定を適用しました。アプリ一覧を確認してください。</string>
 </resources>

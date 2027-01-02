@@ -67,4 +67,14 @@
     <string name="secure_folder_status_created">보안 폴더가 생성되었습니다. 데이터 보호를 위해 복원은 비활성화됩니다.</string>
     <string name="secure_folder_restart_needed">설정은 저장했지만 보안 폴더를 다시 시작하지 못했습니다. 앱을 닫고 다시 여세요.</string>
     <string name="secure_folder_restarted">설정을 저장하고 보안 폴더를 다시 시작했습니다. 열어서 생성을 확인하세요.</string>
+    <string name="galaxy_store_title">Galaxy Store</string>
+    <string name="galaxy_store_body">관리되는 Samsung 기기에서는 One UI 8.5가 Galaxy Store 아이콘을 숨깁니다. 이 옵션은 실행 아이콘이 숨겨지지 않도록 합니다. Vector의 Android 시스템 범위와 루트 권한이 필요합니다.</string>
+    <string name="galaxy_store_show">Galaxy Store 표시</string>
+    <string name="galaxy_store_visible">Galaxy Store가 표시됩니다.</string>
+    <string name="galaxy_store_hidden">Galaxy Store가 숨겨져 있습니다.</string>
+    <string name="galaxy_store_missing">기본 사용자에게 Galaxy Store가 설치되지 않았습니다.</string>
+    <string name="galaxy_store_vector_missing">Vector가 연결되지 않았습니다. Android 시스템 범위에서 Profile Tools를 사용 설정하세요.</string>
+    <string name="galaxy_store_sync_pending">저장했습니다. Vector 동기화를 기다리는 중입니다.</string>
+    <string name="galaxy_store_policy_blocked">아직 숨겨져 있습니다. Vector에서 Profile Tools를 다시 로드한 후 다시 시도하세요.</string>
+    <string name="galaxy_store_applied">설정이 적용되었습니다. 앱 목록을 확인하세요.</string>
 </resources>

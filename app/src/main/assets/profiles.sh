@@ -129,6 +129,18 @@ report() {
     printf 'work=%s\nprivate=%s\nregular=%s\nmax=%s\nswitch=%s\n' "$work" "$private" "$regular" "$max" "$switch"
     printf '%s\n' "$parsed" | grep -E '^(private_ready|switchable)='
     printf '%s\n' "$parsed" | grep -E '^secure_folder_exists='
+    if [ "$(getprop ro.product.manufacturer | tr '[:upper:]' '[:lower:]')" = samsung ]; then
+        if pm path --user 0 com.sec.android.app.samsungapps >/dev/null 2>&1; then
+            printf 'galaxy_store_installed=true\n'
+            if store_visible; then
+                printf 'galaxy_store_visible=true\n'
+            else
+                printf 'galaxy_store_visible=false\n'
+            fi
+        else
+            printf 'galaxy_store_installed=false\n'
+        fi
+    fi
     if oem=$(cmd overlay lookup android android:bool/zz_moto_config_private_space_enabled 2>/dev/null); then
         case "$oem" in true|false) printf 'private_oem=%s\n' "$oem" ;; esac
     fi
@@ -141,6 +153,12 @@ report() {
     printf 'report_done=true\n'
 }
 
+store_visible() {
+    cmd package query-activities --user 0 -a android.intent.action.MAIN \
+        -c android.intent.category.LAUNCHER -p com.sec.android.app.samsungapps 2>/dev/null |
+        grep -Fq 'com.sec.android.app.samsungapps.SamsungAppsMainActivity'
+}
+
 read_user_state
 [ "$action" != status ] || { report; exit 0; }
 
@@ -150,6 +168,25 @@ if [ "$action" = secure_folder_refresh ]; then
     report
     exit 0
 fi
+
+case "$action" in
+    galaxy_store_show|galaxy_store_restore)
+        [ "$(getprop ro.product.manufacturer | tr '[:upper:]' '[:lower:]')" = samsung ] || fail action
+        pm path --user 0 com.sec.android.app.samsungapps >/dev/null 2>&1 || fail store_missing
+        if [ "$action" = galaxy_store_show ]; then
+            pm enable --user 0 com.sec.android.app.samsungapps/.SamsungAppsMainActivity >/dev/null || fail verify
+            sleep 1
+            store_visible || fail store_policy
+        else
+            pm disable --user 0 com.sec.android.app.samsungapps/.SamsungAppsMainActivity >/dev/null || fail verify
+            sleep 1
+            if store_visible; then fail verify; fi
+        fi
+        printf 'operation_done=true\n'
+        report
+        exit 0
+        ;;
+esac
 
 case "$action" in
     work_enable|work_restore) section=work; restriction=no_add_managed_profile ;;

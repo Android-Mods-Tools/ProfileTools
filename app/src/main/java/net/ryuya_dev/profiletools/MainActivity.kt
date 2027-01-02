@@ -39,6 +39,10 @@ class MainActivity : AppCompatActivity() {
     private var secureFolderEnable: MaterialButton? = null
     private var secureFolderRestore: MaterialButton? = null
     private var secureFolderBusy = false
+    private var galaxyStoreStatus: TextView? = null
+    private var galaxyStoreShow: MaterialButton? = null
+    private var galaxyStoreRestore: MaterialButton? = null
+    private var galaxyStoreBusy = false
     private var state = emptyMap<String, String>()
     private var remoteResetEpoch = 0L
     private var primaryUser = false
@@ -84,7 +88,10 @@ class MainActivity : AppCompatActivity() {
         }
         refresh = button(summaryBody, R.string.refresh, primary = true) { runAction("status") }
         section(content, "work", R.string.work_title, R.string.work_body)
-        if (samsungDevice) secureFolderSection(content)
+        if (samsungDevice) {
+            secureFolderSection(content)
+            galaxyStoreSection(content)
+        }
         else section(content, "private", R.string.private_title, R.string.private_warning)
         section(content, "regular", R.string.regular_title, R.string.regular_body)
         crashGuardSection(content)
@@ -214,6 +221,71 @@ class MainActivity : AppCompatActivity() {
             state["secure_folder_exists"] != "true"
     }
 
+    private fun galaxyStoreSection(parent: LinearLayout) {
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(16), 0, dp(12))
+        }
+        parent.addView(body, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        label(body, R.string.galaxy_store_title, MaterialR.style.TextAppearance_Material3_TitleMedium,
+            androidx.appcompat.R.attr.colorPrimary, heading = true)
+        label(body, R.string.galaxy_store_body, MaterialR.style.TextAppearance_Material3_BodyMedium,
+            MaterialR.attr.colorOnSurfaceVariant)
+        galaxyStoreStatus = label(body, R.string.unknown, MaterialR.style.TextAppearance_Material3_BodyLarge,
+            MaterialR.attr.colorOnSurface).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            setPadding(0, dp(8), 0, dp(4))
+        }
+        galaxyStoreShow = button(body, R.string.galaxy_store_show) { setGalaxyStoreShown(true) }
+        galaxyStoreRestore = button(body, R.string.restore) { setGalaxyStoreShown(false) }
+    }
+
+    private fun setGalaxyStoreShown(show: Boolean) {
+        if (!primaryUser || galaxyStoreBusy) return
+        galaxyStoreBusy = true
+        renderGalaxyStore()
+        val owner = WeakReference(this)
+        val app = application as ProfileToolsApp
+        ProfileState.commands.execute {
+            val update = app.setGalaxyStoreOverride(show)
+            app.mainExecutor.execute {
+                val activity = owner.get()
+                if (activity != null && !activity.isDestroyed && !activity.isFinishing) {
+                    activity.galaxyStoreBusy = false
+                    activity.renderGalaxyStore()
+                    val message = when {
+                        !update.saved -> R.string.error_save
+                        !update.synced -> R.string.galaxy_store_sync_pending
+                        !update.applied -> R.string.galaxy_store_policy_blocked
+                        else -> R.string.galaxy_store_applied
+                    }
+                    Snackbar.make(activity.feedback, message, Snackbar.LENGTH_LONG).show()
+                    activity.runAction("status")
+                }
+            }
+        }
+    }
+
+    private fun renderGalaxyStore() {
+        val app = application as ProfileToolsApp
+        val requested = app.galaxyStoreRequested()
+        galaxyStoreStatus?.setText(when {
+            galaxyStoreBusy -> R.string.working
+            state["galaxy_store_installed"] == "false" -> R.string.galaxy_store_missing
+            !app.galaxyStoreConnected() -> R.string.galaxy_store_vector_missing
+            !app.galaxyStoreSynced() -> R.string.galaxy_store_sync_pending
+            state["galaxy_store_visible"] == "true" -> R.string.galaxy_store_visible
+            requested -> R.string.galaxy_store_policy_blocked
+            state["galaxy_store_visible"] == "false" -> R.string.galaxy_store_hidden
+            else -> R.string.unknown
+        })
+        galaxyStoreShow?.isEnabled = primaryUser && !galaxyStoreBusy &&
+            state["galaxy_store_installed"] == "true" &&
+            state["galaxy_store_visible"] != "true"
+        galaxyStoreRestore?.visibility = if (requested) View.VISIBLE else View.GONE
+        galaxyStoreRestore?.isEnabled = primaryUser && !galaxyStoreBusy && requested
+    }
+
     /** クラッシュ保護の状態表示と解除セクションを追加する。 */
     private fun crashGuardSection(parent: LinearLayout) {
         val body = LinearLayout(this).apply {
@@ -330,7 +402,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun render() {
-        if (samsungDevice) renderSecureFolder()
+        if (samsungDevice) {
+            renderSecureFolder()
+            renderGalaxyStore()
+        }
         refresh.isEnabled = primaryUser && !refreshing && pendingSections.isEmpty()
         sections.forEach { section ->
             val value = state[section.key]

@@ -51,6 +51,10 @@ Samsung 裝置會顯示安全資料夾，而不顯示 Android 私人空間。請
 
 本專案採 [MIT License](../LICENSE) 授權。應用程式採用 Material 3 設計，於支援的裝置上會自動套用 Dynamic Color。點按**開放原始碼授權條款**可全螢幕檢視應用程式與函式庫的授權條款並複製內文。
 
+### Samsung 裝置上的 Galaxy Store 消失時
+
+在 One UI 8.5 或更新版本中，設定 Device Owner 後可能會隱藏 Galaxy Store 圖示。請在 Vector 中將 **Android System** 加入 Profile Tools 的範圍並重新載入模組，然後在 Profile Tools 中點選**顯示 Galaxy Store**，確認狀態變為已顯示。此功能僅針對啟動圖示；Knox 仍可能另外限制應用程式內存取。
+
 ## 支持開發
 
 如果這個專案對你有幫助，歡迎透過 [GitHub Sponsors](https://github.com/sponsors/ryuya0124) 支持我的開發工作。

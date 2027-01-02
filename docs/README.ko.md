@@ -51,6 +51,10 @@ Android 13 이상의 앱별 언어 설정(`locales_config.xml`)을 지원하므�
 
 이 프로젝트는 [MIT License](../LICENSE)에 따라 배포됩니다. 앱은 Material 3를 채택했으며 지원 기기에서는 Dynamic Color가 자동으로 적용됩니다. **오픈소스 라이선스**에서 앱과 라이브러리의 라이선스를 전체 화면으로 확인하고 본문을 복사할 수 있습니다.
 
+### Samsung에서 Galaxy Store가 보이지 않을 때
+
+One UI 8.5 이상에서 Device Owner를 설정하면 Galaxy Store 아이콘이 숨겨질 수 있습니다. Vector의 Profile Tools 범위에 **Android System**을 추가하고 모듈을 다시 로드한 다음, Profile Tools에서 **Galaxy Store 표시**를 누르세요. 상태가 표시됨으로 바뀌었는지 확인하세요. 이 기능은 실행 아이콘에만 적용되며 Knox의 앱 내부 접근 제한은 별도로 남을 수 있습니다.
+
 ## 개발 후원하기
 
 이 프로젝트가 도움이 되었다면 [GitHub Sponsors](https://github.com/sponsors/ryuya0124)를 통해 개발을 후원해 주세요.

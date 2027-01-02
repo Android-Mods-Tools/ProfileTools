@@ -68,4 +68,14 @@
     <string name="secure_folder_status_created">Folder Aman dibuat. Pemulihan dinonaktifkan untuk melindungi data.</string>
     <string name="secure_folder_restart_needed">Pengaturan disimpan, tetapi Folder Aman tidak dapat dimulai ulang. Tutup dan buka lagi.</string>
     <string name="secure_folder_restarted">Pengaturan disimpan dan Folder Aman dimulai ulang. Buka untuk memeriksa pembuatan.</string>
+    <string name="galaxy_store_title">Galaxy Store</string>
+    <string name="galaxy_store_body">Pada perangkat Samsung terkelola, One UI 8.5 menyembunyikan ikon Galaxy Store. Opsi ini mencegah penyembunyian peluncurnya. Memerlukan cakupan Android System di Vector dan akses root.</string>
+    <string name="galaxy_store_show">Tampilkan Galaxy Store</string>
+    <string name="galaxy_store_visible">Galaxy Store terlihat.</string>
+    <string name="galaxy_store_hidden">Galaxy Store tersembunyi.</string>
+    <string name="galaxy_store_missing">Galaxy Store tidak terpasang untuk pengguna utama.</string>
+    <string name="galaxy_store_vector_missing">Vector tidak terhubung. Aktifkan Profile Tools untuk Android System.</string>
+    <string name="galaxy_store_sync_pending">Tersimpan; menunggu sinkronisasi dengan Vector.</string>
+    <string name="galaxy_store_policy_blocked">Masih tersembunyi. Muat ulang Profile Tools di Vector lalu coba lagi.</string>
+    <string name="galaxy_store_applied">Pengaturan diterapkan. Periksa daftar aplikasi.</string>
 </resources>
